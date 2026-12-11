@@ -96,10 +96,18 @@
   .tip-total { border-top: 1px solid var(--grid); margin-top: 6px; padding-top: 6px; }
   .table-scroll { overflow-x: auto; }
   table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-  th, td { padding: 6px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); }
+  th, td { padding: 5px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); vertical-align: top; }
   th { font-weight: 600; color: var(--ink-2); font-size: 12px; position: sticky; top: 0; background: var(--surface); }
   th:first-child, td:first-child { text-align: left; }
   td.total { font-weight: 600; }
+  td .sub { font-size: 11px; line-height: 1.2; color: var(--ink-2); }
+  th button.sort {
+    font: inherit; font-weight: 600; color: inherit; background: none; border: 0; border-radius: 4px;
+    padding: 2px 4px; margin: -2px -4px; cursor: pointer; display: inline-flex; gap: 4px; align-items: center;
+  }
+  th button.sort:hover { background: var(--grid); color: var(--ink); }
+  th[aria-sort] { color: var(--ink); }
+  th.left { text-align: left; }
   .accounts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
   .accounts h3 { font-size: 13px; margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
   .accounts table td { border: none; padding: 2px 0; }

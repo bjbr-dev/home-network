@@ -81,8 +81,6 @@ function scopedRows() {
     const prev = all[i - 1];
     row.change = prev ? row.total - prev.total : null;
     row.changePct = prev && prev.total !== 0 ? row.change / Math.abs(prev.total) : null;
-    const window = all.slice(Math.max(1, i - 11), i + 1).map((r) => r.changePct).filter((p) => p !== null);
-    row.rollingAvgPct = i >= 12 && window.length ? window.reduce((s, p) => s + p, 0) / window.length : null;
     const yearAgo = all[i - 12];
     row.annualChange = yearAgo ? row.total - yearAgo.total : null;
     row.annualChangePct = yearAgo && yearAgo.total !== 0 ? row.annualChange / Math.abs(yearAgo.total) : null;
@@ -126,7 +124,7 @@ function renderSummary() {
     $('annual-delta').textContent = 'Needs 12 months of history';
   } else {
     $('annual').textContent = signedMoney(last.annualChange);
-    setDelta($('annual-delta'), last.annualChange, `${pct.format(last.annualChangePct)} · avg ${pct.format(last.rollingAvgPct ?? 0)}/month`);
+    setDelta($('annual-delta'), last.annualChange, pct.format(last.annualChangePct));
   }
   $('fire-label').textContent = report.fireLabel;
   $('fire').textContent = money(last.fire);
@@ -411,36 +409,88 @@ function showTip(row, cats, notes, x, m) {
   tip.style.top = `${m.top * scale}px`;
 }
 
+// Table sort: which column and which way. Months start newest first.
+const tableSort = { key: stored('sortKey') ?? 'month', dir: stored('sortDir') ?? 'desc' };
+
+/** A £ figure with its % change underneath, small and grey. */
+function stackedCell(amount, percent) {
+  const td = el('td');
+  if (amount === null) return td;
+  td.append(el('div', {}, signedMoney(amount)));
+  if (percent !== null) td.append(el('div', { class: 'sub' }, pct.format(percent)));
+  return td;
+}
+
 function renderTable() {
   const rows = scopedRows();
   const cats = scopedCategories();
   const notes = annotationsByMonth();
-  const table = $('table');
-  table.replaceChildren();
-  const head = el('tr');
   const totalLabel = view.scope === 'fire' ? report.fireLabel : 'Total';
-  const columns = ['Month', ...cats, totalLabel, 'Change', 'Change %', '12m avg', 'Annual change', 'Annual %', 'Events'];
-  for (const c of columns) head.append(el('th', { scope: 'col' }, c));
+  const eventsFor = (r) => (notes.get(r.month) ?? []).map((n) => (n.kind === 'milestone' ? `Passed ${n.label}` : n.label));
+
+  // key: stable sort id; value: what it sorts by; cell: how it renders.
+  const columns = [
+    { key: 'month', label: 'Month', value: (r) => r.month, cell: (r) => el('td', {}, monthLabel(r.month)) },
+    ...cats.map((c) => ({
+      key: `cat:${c}`, label: c, value: (r) => plotted(r, c), cell: (r) => el('td', {}, fmtPlotted(plotted(r, c))),
+    })),
+    { key: 'total', label: totalLabel, value: (r) => r.total, cell: (r) => el('td', { class: 'total' }, money(r.total)) },
+    { key: 'change', label: 'Change', value: (r) => r.change, cell: (r) => stackedCell(r.change, r.changePct) },
+    { key: 'annual', label: 'Annual change', value: (r) => r.annualChange, cell: (r) => stackedCell(r.annualChange, r.annualChangePct) },
+    { key: 'events', label: 'Events', left: true, cell: (r) => el('td', { class: 'event' }, eventsFor(r).join(' · ')) },
+  ];
+  // A category that's gone from view falls back to the default sort.
+  let sortCol = columns.find((c) => c.key === tableSort.key && c.value);
+  if (!sortCol) {
+    sortCol = columns[0];
+    tableSort.key = 'month';
+    tableSort.dir = 'desc';
+  }
+
+  const head = el('tr');
+  for (const col of columns) {
+    const th = el('th', col.left ? { scope: 'col', class: 'left' } : { scope: 'col' });
+    if (!col.value) {
+      th.textContent = col.label;
+    } else {
+      const active = col.key === tableSort.key;
+      if (active) th.setAttribute('aria-sort', tableSort.dir === 'asc' ? 'ascending' : 'descending');
+      const button = el('button', { type: 'button', class: 'sort' });
+      button.append(document.createTextNode(col.label));
+      if (active) button.append(el('span', { 'aria-hidden': 'true' }, tableSort.dir === 'asc' ? '↑' : '↓'));
+      button.addEventListener('click', () => {
+        // First click on a new column sorts biggest first (or newest first).
+        tableSort.dir = active ? (tableSort.dir === 'asc' ? 'desc' : 'asc') : 'desc';
+        tableSort.key = col.key;
+        store('sortKey', tableSort.key);
+        store('sortDir', tableSort.dir);
+        renderTable();
+      });
+      th.append(button);
+    }
+    head.append(th);
+  }
   const thead = el('thead');
   thead.append(head);
+
+  // Blanks (e.g. no annual change in the first year) always sort last.
+  const sign = tableSort.dir === 'asc' ? 1 : -1;
+  const sorted = [...rows].sort((a, b) => {
+    const va = sortCol.value(a);
+    const vb = sortCol.value(b);
+    if (va === null && vb === null) return 0;
+    if (va === null) return 1;
+    if (vb === null) return -1;
+    return (va < vb ? -1 : va > vb ? 1 : 0) * sign;
+  });
+
   const tbody = el('tbody');
-  const fmtPct = (v) => (v === null ? '' : pct.format(v));
-  const fmtMoney = (v) => (v === null ? '' : signedMoney(v));
-  for (const r of [...rows].reverse()) {
+  for (const r of sorted) {
     const tr = el('tr');
-    tr.append(el('td', {}, monthLabel(r.month)));
-    for (const c of cats) tr.append(el('td', {}, fmtPlotted(plotted(r, c))));
-    tr.append(el('td', { class: 'total' }, money(r.total)));
-    tr.append(el('td', {}, fmtMoney(r.change)));
-    tr.append(el('td', {}, fmtPct(r.changePct)));
-    tr.append(el('td', {}, fmtPct(r.rollingAvgPct)));
-    tr.append(el('td', {}, fmtMoney(r.annualChange)));
-    tr.append(el('td', {}, fmtPct(r.annualChangePct)));
-    const events = (notes.get(r.month) ?? []).map((n) => (n.kind === 'milestone' ? `Passed ${n.label}` : n.label));
-    tr.append(el('td', { class: 'event' }, events.join(' · ')));
+    for (const col of columns) tr.append(col.cell(r));
     tbody.append(tr);
   }
-  table.append(thead, tbody);
+  $('table').replaceChildren(thead, tbody);
 }
 
 function renderAccounts() {

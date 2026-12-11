@@ -81,8 +81,7 @@ test('buildReport totals by category and computes changes', () => {
   const last = r.rows.at(-1); // 2025-02, 13 months later
   assert.equal(last.annualChange, 12 * 1_000_00);
   assert.equal(last.byCategory.Pension, 14 * 1_000_00);
-  assert.ok(last.rollingAvgPct > 0);
-  assert.equal(r.rows[11].rollingAvgPct, null);
+  assert.equal(r.rows[11].annualChange, null);
 });
 
 test('buildReport puts unmapped accounts with money in Other', () => {
