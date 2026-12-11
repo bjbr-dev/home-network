@@ -90,7 +90,7 @@ It should return `192.168.0.5`.
 
 ## Setting Up Net Worth
 
-`docker/networth` is a small read-only dashboard that groups ActualBudget's account balances into categories (Property, Pension, ISA, Cash, …) and shows them month by month: a stacked chart, a monthly table with change, 12-month rolling average and annual change, and a FIRE number (the sum of the categories marked `"fire": true`). It reads the budget through the official `@actual-app/api` package and never writes to it.
+`docker/networth` is a small read-only dashboard that groups ActualBudget's account balances into categories (Property, Pension, ISA, Cash, …) and shows them month by month: a stacked chart, a sortable monthly table with monthly and annual change, and a FIRE number (the sum of the categories marked `"fire": true`). It reads the budget through the official `@actual-app/api` package and never writes to it.
 
 The chart can show stacked bars or stacked lines, in pounds or as a percentage of the total (useful for the investment mix), for all accounts or just the FIRE categories. Life events from `categories.json` and every £100k milestone are marked on the chart, and listed in the table.
 

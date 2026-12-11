@@ -171,15 +171,11 @@ export function buildReport(accounts, config, today) {
     return { month, byCategory, total, fire };
   });
 
-  // Changes, mirroring the spreadsheet's Monthly Change / Rolling Average /
-  // Annual Change columns.
+  // Changes, mirroring the spreadsheet's Monthly Change / Annual Change columns.
   rows.forEach((row, i) => {
     const prev = rows[i - 1];
     row.change = prev ? row.total - prev.total : null;
     row.changePct = prev && prev.total !== 0 ? row.change / Math.abs(prev.total) : null;
-
-    const window = rows.slice(Math.max(1, i - 11), i + 1).map((r) => r.changePct).filter((p) => p !== null);
-    row.rollingAvgPct = i >= 12 ? window.reduce((s, p) => s + p, 0) / window.length : null;
 
     const yearAgo = rows[i - 12];
     row.annualChange = yearAgo ? row.total - yearAgo.total : null;
