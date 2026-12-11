@@ -1,0 +1,69 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { join, dirname } from 'node:path';
+import { buildReport } from './networth.js';
+
+const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
+const STATIC = {
+  '/': ['index.html', 'text/html; charset=utf-8'],
+  '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+};
+
+/** Local date as YYYY-MM-DD (honours the container's TZ). */
+export function localDate(d = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/**
+ * loadAccounts(today) -> accounts, loadConfig() -> config. Both are injected
+ * so tests and previews can run without an Actual server.
+ */
+export function createApp({ loadAccounts, loadConfig, cacheMinutes = 10, now = () => new Date() }) {
+  let cached = null; // { at, report }
+  let inFlight = null;
+
+  async function getReport(force) {
+    const fresh = cached && now() - cached.at < cacheMinutes * 60_000;
+    if (fresh && !force) return cached.report;
+    // One refresh at a time: the Actual API isn't safe to call concurrently.
+    if (!inFlight) {
+      inFlight = (async () => {
+        const today = localDate(now());
+        const [accounts, config] = await Promise.all([loadAccounts(today), loadConfig()]);
+        const report = { ...buildReport(accounts, config, today), updatedAt: now().toISOString() };
+        cached = { at: now(), report };
+        return report;
+      })().finally(() => {
+        inFlight = null;
+      });
+    }
+    return inFlight;
+  }
+
+  return createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    try {
+      if (req.method !== 'GET') {
+        res.writeHead(405).end();
+      } else if (url.pathname === '/api/networth') {
+        const report = await getReport(url.searchParams.has('refresh'));
+        res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+        res.end(JSON.stringify(report));
+      } else if (url.pathname === '/healthz') {
+        res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
+      } else if (STATIC[url.pathname]) {
+        const [file, type] = STATIC[url.pathname];
+        res.writeHead(200, { 'content-type': type, 'cache-control': 'no-cache' });
+        res.end(await readFile(join(PUBLIC_DIR, file)));
+      } else {
+        res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
+      }
+    } catch (err) {
+      console.error(err);
+      res.writeHead(502, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: String(err.message ?? err) }));
+    }
+  });
+}

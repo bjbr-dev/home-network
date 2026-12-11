@@ -8,6 +8,7 @@ Documentation for my home lab: NAS-hosted Docker services and Home Assistant.
 UGREEN DXP4800 Pro (NAS) — UGOS Pro, storage + Docker
 ├── Caddy         — reverse proxy
 ├── ActualBudget  — personal finance
+├── Net worth     — dashboard over ActualBudget
 ├── Immich        — photo/video backup
 └── ...
 
@@ -82,10 +83,44 @@ Open **Settings → Network & Internet → Advanced network settings → [your a
 
 To verify it's working:
 ```sh
-nslookup actualbudget.home.bjbr.me
+nslookup budget.home.bjbr.me
 ```
 
 It should return `192.168.0.5`.
+
+## Setting Up Net Worth
+
+`docker/networth` is a small read-only dashboard that groups ActualBudget's account balances into categories (Property, Pension, ISA, Cash, …) and shows them month by month: a stacked chart, a monthly table with change, 12-month rolling average and annual change, and a FIRE number (the sum of the categories marked `"fire": true`). It reads the budget through the official `@actual-app/api` package and never writes to it.
+
+**1. Add the Actual credentials as a local secret**
+
+Create `docker/networth/networth.env` (gitignored, like Caddy's `cloudflare.env`):
+```
+ACTUAL_PASSWORD=your-actual-server-password
+ACTUAL_SYNC_ID=your-sync-id
+# Only if end-to-end encryption is turned on in Actual:
+# ACTUAL_ENCRYPTION_PASSWORD=...
+```
+The Sync ID is in Actual under **Settings → Show advanced settings**.
+
+**2. Map accounts to categories**
+
+```sh
+mkdir -p /volume1/docker-data/networth/cache /volume1/docker-data/networth/config
+```
+Then create `/volume1/docker-data/networth/config/categories.json`, using [`docker/networth/categories.example.json`](docker/networth/categories.example.json) as the template. It lives outside the repo because it names real accounts. Account names must match Actual's exactly (case doesn't matter). Colours follow the order categories are listed in, so keep the order stable. Accounts in `exclude` are left out entirely; any account that holds money but isn't listed shows up as **Other**, with a warning at the top of the page. The file is re-read on every refresh, so edits apply without a restart.
+
+**3. Deploy**
+
+```sh
+cd docker/networth && docker compose up -d --build
+```
+
+The page is at `https://networth.home.bjbr.me`. Figures are cached for 10 minutes (`CACHE_MINUTES` in `networth.env` changes this); the **Refresh** button forces a sync with Actual. The image installs the latest `@actual-app/api` at build time so it stays in step with `actual-server:latest` — `update.sh` rebuilds it along with everything else.
+
+Unlike Actual itself, the page has no login. It's only reachable on the LAN, but anyone on the network can see it.
+
+To run the tests: `cd docker/networth && node --test` (Node 22+, no dependencies needed).
 
 ## NAS — UGREEN DXP4800 Pro
 
@@ -150,7 +185,8 @@ Both use the `alpine/git` image to pull (so git doesn't need to be installed on 
 | Device/Service | IP | Port | Domain |
 |-----------------|--------------|------|--------|
 | UGREEN NAS | 192.168.0.5 | — | — |
-| ActualBudget | 192.168.0.5 | 5006 | `actualbudget.home.bjbr.me` |
+| ActualBudget | 192.168.0.5 | 5006 | `budget.home.bjbr.me` |
+| Net worth | 192.168.0.5 | 3000 | `networth.home.bjbr.me` |
 | Immich | 192.168.0.5 | 2283 | `photos.home.bjbr.me` |
 | Home Assistant (Pi) | 192.168.0.6 | 8123 | — |
 | AdGuard (on HA Pi) | 192.168.0.6 | 3000 | `adguard.home.bjbr.me` |

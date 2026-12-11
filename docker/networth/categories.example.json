@@ -1,0 +1,13 @@
+{
+  "fireLabel": "FIRE number",
+  "categories": [
+    { "name": "Property", "accounts": ["Home", "Mortgage"] },
+    { "name": "Pension", "accounts": ["Workplace pension", "SIPP"], "fire": true },
+    { "name": "S&S ISA", "accounts": ["Stocks and shares ISA"], "fire": true },
+    { "name": "Cash ISA", "accounts": ["Cash ISA"], "fire": true },
+    { "name": "General investment", "accounts": ["GIA", "Crypto"], "fire": true },
+    { "name": "Cash", "accounts": ["Current account", "Savings", "Credit card"], "fire": true },
+    { "name": "Assets", "accounts": ["Car"] }
+  ],
+  "exclude": ["Joint holiday pot"]
+}
