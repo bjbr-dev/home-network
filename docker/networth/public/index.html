@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Net worth</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface: #ffffff;
+    --ink: #191919;
+    --ink-2: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --ring: rgba(11, 11, 11, 0.10);
+    --up: #006c10;
+    --down: #b3261e;
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+    --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+    --other: #9c9c9c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b;
+      --surface: #191919;
+      --ink: #efefef;
+      --ink-2: #9c9c9c;
+      --grid: #303030;
+      --axis: #474747;
+      --ring: rgba(255, 255, 255, 0.10);
+      --up: #53c556;
+      --down: #f28b82;
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+      --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+      --other: #6e6e6e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 1200px; margin: 0 auto; padding: 24px 20px 48px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0; }
+  h2 { font-size: 15px; font-weight: 600; margin: 0 0 12px; }
+  .muted { color: var(--ink-2); }
+  button {
+    font: inherit; color: var(--ink); background: var(--surface);
+    border: 1px solid var(--ring); border-radius: 8px; padding: 4px 12px; cursor: pointer;
+  }
+  button:hover { background: var(--grid); }
+  button[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+  .card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 20px; margin-top: 16px; }
+  .warn { border-color: #f2a600; }
+  .hero { display: flex; gap: 40px; flex-wrap: wrap; align-items: flex-end; }
+  .hero-value { font-size: 52px; font-weight: 600; line-height: 1.05; letter-spacing: -0.02em; }
+  .stat-label { color: var(--ink-2); font-size: 13px; }
+  .stat-value { font-size: 22px; font-weight: 600; }
+  .delta { font-size: 13px; }
+  .delta.up { color: var(--up); }
+  .delta.down { color: var(--down); }
+  .segbar { display: flex; gap: 2px; height: 28px; margin: 20px 0 10px; }
+  .segbar div {
+    border-radius: 4px; min-width: 0; display: flex; align-items: center;
+    padding-left: 8px; font-size: 12px; font-weight: 600; color: #fff; overflow: hidden; white-space: nowrap;
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; color: var(--ink-2); font-size: 13px; }
+  .legend li { display: flex; align-items: center; gap: 6px; }
+  .key { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+  .filters { display: flex; gap: 6px; margin-top: 24px; }
+  .chart-wrap { position: relative; }
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
+  svg text { fill: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .tip {
+    position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--ring);
+    border-radius: 8px; padding: 10px 12px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12); font-size: 13px;
+    min-width: 200px; display: none; z-index: 2;
+  }
+  .tip-title { color: var(--ink-2); margin-bottom: 6px; }
+  .tip-row { display: grid; grid-template-columns: 12px 1fr auto; gap: 8px; align-items: center; }
+  .tip-row .line { height: 2px; border-radius: 1px; }
+  .tip-row strong { font-variant-numeric: tabular-nums; text-align: right; }
+  .tip-total { border-top: 1px solid var(--grid); margin-top: 6px; padding-top: 6px; }
+  .table-scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); }
+  th { font-weight: 600; color: var(--ink-2); font-size: 12px; position: sticky; top: 0; background: var(--surface); }
+  th:first-child, td:first-child { text-align: left; }
+  td.total { font-weight: 600; }
+  .accounts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
+  .accounts h3 { font-size: 13px; margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
+  .accounts table td { border: none; padding: 2px 0; }
+  .loading { opacity: 0.5; transition: opacity 0.2s; }
+  .error { color: var(--down); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Net worth</h1>
+    <div><span id="updated" class="muted"></span> <button id="refresh" type="button">Refresh</button></div>
+  </header>
+
+  <div id="error" class="card error" hidden></div>
+  <div id="unmapped" class="card warn" hidden></div>
+
+  <div id="content">
+    <section class="card" aria-label="Summary">
+      <div class="hero">
+        <div>
+          <div class="stat-label">Total</div>
+          <div class="hero-value" id="total"></div>
+          <div class="delta" id="total-delta"></div>
+        </div>
+        <div>
+          <div class="stat-label">Past 12 months</div>
+          <div class="stat-value" id="annual"></div>
+          <div class="delta" id="annual-delta"></div>
+        </div>
+        <div>
+          <div class="stat-label" id="fire-label"></div>
+          <div class="stat-value" id="fire"></div>
+        </div>
+      </div>
+      <div class="segbar" id="segbar" role="img"></div>
+      <ul class="legend" id="segbar-legend"></ul>
+    </section>
+
+    <div class="filters" role="group" aria-label="Date range">
+      <button type="button" data-range="12">1Y</button>
+      <button type="button" data-range="36">3Y</button>
+      <button type="button" data-range="60">5Y</button>
+      <button type="button" data-range="0">All</button>
+    </div>
+
+    <section class="card">
+      <h2>By category, month end</h2>
+      <ul class="legend" id="legend"></ul>
+      <div class="chart-wrap">
+        <svg id="chart" role="img" aria-label="Stacked monthly net worth by category"></svg>
+        <div class="tip" id="tip"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Monthly breakdown</h2>
+      <div class="table-scroll"><table id="table"></table></div>
+    </section>
+
+    <section class="card">
+      <h2>Accounts today</h2>
+      <div class="accounts" id="accounts"></div>
+    </section>
+  </div>
+</main>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

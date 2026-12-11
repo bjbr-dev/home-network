@@ -9,6 +9,10 @@ budget.home.bjbr.me {
 	reverse_proxy actualbudget:5006
 }
 
+networth.home.bjbr.me {
+	reverse_proxy networth:3000
+}
+
 photos.home.bjbr.me {
 	reverse_proxy immich-server:2283
 }

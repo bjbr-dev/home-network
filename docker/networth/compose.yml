@@ -1,0 +1,23 @@
+services:
+  networth:
+    build: .
+    container_name: networth
+    restart: unless-stopped
+    env_file:
+      - networth.env
+    environment:
+      ACTUAL_SERVER_URL: http://actualbudget:5006
+      TZ: Europe/London
+    volumes:
+      # Local copy of the budget that @actual-app/api syncs into
+      - /volume1/docker-data/networth/cache:/data
+      # Holds categories.json, the account -> category mapping. Kept outside
+      # the repo because it names real accounts; see categories.example.json.
+      - /volume1/docker-data/networth/config:/config:ro
+    networks:
+      - caddy
+
+networks:
+  caddy:
+    external: true
+    name: caddy

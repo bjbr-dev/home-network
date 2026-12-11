@@ -1,0 +1,14 @@
+{
+  "name": "networth",
+  "private": true,
+  "description": "Net worth by category, read from Actual Budget",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test"
+  }
+}
