@@ -15,7 +15,7 @@ const monthLabel = (m, style = 'short') =>
   new Date(`${m}-01T00:00:00`).toLocaleDateString('en-GB', { month: style, year: 'numeric' });
 
 // View settings, remembered per browser.
-const DEFAULTS = { range: '36', scope: 'all', mode: 'value', chart: 'bars', events: 'on' };
+const DEFAULTS = { range: '36', scope: 'all', mode: 'value', chart: 'bars', events: 'on', milestones: 'off' };
 const view = Object.fromEntries(Object.entries(DEFAULTS).map(([k, v]) => [k, stored(k) ?? v]));
 
 let report = null;
@@ -98,12 +98,19 @@ function plotted(row, c) {
 }
 const fmtPlotted = (v) => (view.mode === 'percent' ? share.format(v) : money(v));
 
-/** Events and milestones keyed by month. */
-function annotationsByMonth() {
+/**
+ * Events and milestones keyed by month. Milestones follow the scope, so the
+ * FIRE view marks when the FIRE total passed each step.
+ */
+function annotationsByMonth({ events = true, milestones = true } = {}) {
   const map = new Map();
   const add = (month, item) => map.set(month, [...(map.get(month) ?? []), item]);
-  for (const e of report.events ?? []) add(e.month, { kind: 'event', label: e.label });
-  for (const m of report.milestones ?? []) add(m.month, { kind: 'milestone', label: gbpCompact.format(m.amount / 100) });
+  if (events) for (const e of report.events ?? []) add(e.month, { kind: 'event', label: e.label });
+  if (milestones) {
+    for (const m of report.milestones?.[view.scope] ?? []) {
+      add(m.month, { kind: 'milestone', label: gbpCompact.format(m.amount / 100) });
+    }
+  }
   return map;
 }
 
@@ -154,10 +161,18 @@ function niceStep(span, targetTicks) {
   return (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
 }
 
-/** Lay event labels out in rows so they don't overlap; returns the row count. */
-function placeLabels(chart, items, plotRight) {
-  const rows = []; // right edge of the last label in each row
-  const MAX_ROWS = 3;
+/**
+ * Lay labels out in rows above the plot. Each label's line drops from the
+ * label down through any rows below it, so a label may only go where:
+ *  - it doesn't overlap another label in the same row,
+ *  - no line from a label higher up passes through it, and
+ *  - its own line won't pass through a label lower down.
+ * A label with no such spot is left off; the tooltip and table still carry
+ * it. Returns the number of rows used.
+ */
+function placeLabels(chart, items, plotRight, maxRows = 4) {
+  const placed = []; // { row, left, right, x }
+  const PAD = 6;
   for (const item of items) {
     const text = svg('text', { class: item.kind === 'event' ? 'event-label' : 'milestone-label' });
     text.textContent = item.label;
@@ -166,26 +181,32 @@ function placeLabels(chart, items, plotRight) {
     // Text sits to the right of its line, or to the left near the right edge.
     const anchorEnd = item.x + 4 + w > plotRight;
     const left = anchorEnd ? item.x - 4 - w : item.x + 4;
-    let row = rows.findIndex((right) => right + 8 < left);
-    if (row === -1 && rows.length < MAX_ROWS) row = rows.push(-Infinity) - 1;
-    if (row === -1) {
-      text.remove(); // no room: the line stays, the tooltip and table carry it
+    const right = left + w;
+    const fits = (row) => placed.every((p) => {
+      if (p.row === row) return right + PAD < p.left || left - PAD > p.right;
+      if (p.row < row) return p.x < left - PAD || p.x > right + PAD; // their line crosses this row
+      return item.x < p.left - PAD || item.x > p.right + PAD; // our line crosses their row
+    });
+    let row = 0;
+    while (row < maxRows && !fits(row)) row += 1;
+    if (row === maxRows) {
+      text.remove();
       item.row = null;
       continue;
     }
-    rows[row] = left + w;
+    placed.push({ row, left, right, x: item.x });
     item.row = row;
     item.text = text;
     text.setAttribute('x', anchorEnd ? item.x - 4 : item.x + 4);
     text.setAttribute('text-anchor', anchorEnd ? 'end' : 'start');
   }
-  return rows.length;
+  return placed.length ? Math.max(...placed.map((p) => p.row)) + 1 : 0;
 }
 
 function renderChart() {
   const rows = scopedRows();
   const cats = scopedCategories();
-  const notes = view.events === 'on' ? annotationsByMonth() : new Map();
+  const notes = annotationsByMonth({ events: view.events === 'on', milestones: view.milestones === 'on' });
   const chart = $('chart');
   const width = Math.max(320, chart.parentElement.clientWidth);
   const percent = view.mode === 'percent';
@@ -261,9 +282,9 @@ function renderChart() {
   const refs = svg('g');
   for (const item of items) {
     refs.append(svg('line', {
-      x1: item.x, x2: item.x, y1: item.text ? 12 + item.row * LINE_H + 4 : m.top, y2: m.top + plotH,
+      x1: item.x, x2: item.x, y1: item.text ? 12 + item.row * LINE_H + 5 : m.top, y2: m.top + plotH,
       stroke: 'var(--ink-2)', 'stroke-width': item.kind === 'event' ? 1.5 : 1,
-      'stroke-dasharray': item.kind === 'event' ? '6 4' : '2 3', opacity: item.kind === 'event' ? 0.8 : 0.6,
+      'stroke-dasharray': item.kind === 'event' ? '6 4' : '2 3', opacity: item.kind === 'event' ? 0.7 : 0.5,
     }));
   }
 
@@ -449,6 +470,7 @@ function syncControls() {
     b.setAttribute('aria-pressed', String(view[b.dataset.set] === b.dataset.value));
   }
   $('show-events').checked = view.events === 'on';
+  $('show-milestones').checked = view.milestones === 'on';
 }
 
 function renderView() {
@@ -495,11 +517,13 @@ for (const b of document.querySelectorAll('[data-set]')) {
     if (report) renderView();
   });
 }
-$('show-events').addEventListener('change', (e) => {
-  view.events = e.target.checked ? 'on' : 'off';
-  store('events', view.events);
-  if (report) renderChart();
-});
+for (const key of ['events', 'milestones']) {
+  $(`show-${key}`).addEventListener('change', (e) => {
+    view[key] = e.target.checked ? 'on' : 'off';
+    store(key, view[key]);
+    if (report) renderChart();
+  });
+}
 $('refresh').addEventListener('click', () => load(true));
 let resizeTimer;
 window.addEventListener('resize', () => {
