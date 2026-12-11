@@ -72,7 +72,15 @@
   .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; color: var(--ink-2); font-size: 13px; }
   .legend li { display: flex; align-items: center; gap: 6px; }
   .key { width: 10px; height: 10px; border-radius: 2px; flex: none; }
-  .filters { display: flex; gap: 6px; margin-top: 24px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-top: 24px; }
+  .seg { display: flex; gap: 4px; }
+  .check { display: flex; align-items: center; gap: 6px; color: var(--ink-2); cursor: pointer; }
+  .check input { accent-color: var(--ink); margin: 0; }
+  .event-label { fill: var(--ink); font-size: 12px; }
+  .milestone-label { fill: var(--ink-2); font-size: 11px; }
+  .tip-event { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--grid); }
+  .tip-event::before { content: "◆ "; color: var(--ink-2); }
+  td.event { text-align: left; color: var(--ink-2); white-space: normal; min-width: 160px; }
   .chart-wrap { position: relative; }
   svg { display: block; width: 100%; height: auto; overflow: visible; }
   svg text { fill: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -131,15 +139,30 @@
       <ul class="legend" id="segbar-legend"></ul>
     </section>
 
-    <div class="filters" role="group" aria-label="Date range">
-      <button type="button" data-range="12">1Y</button>
-      <button type="button" data-range="36">3Y</button>
-      <button type="button" data-range="60">5Y</button>
-      <button type="button" data-range="0">All</button>
+    <div class="filters">
+      <div class="seg" role="group" aria-label="Date range">
+        <button type="button" data-set="range" data-value="12">1Y</button>
+        <button type="button" data-set="range" data-value="36">3Y</button>
+        <button type="button" data-set="range" data-value="60">5Y</button>
+        <button type="button" data-set="range" data-value="0">All</button>
+      </div>
+      <div class="seg" role="group" aria-label="Accounts">
+        <button type="button" data-set="scope" data-value="all">All accounts</button>
+        <button type="button" data-set="scope" data-value="fire" id="scope-fire">FIRE</button>
+      </div>
+      <div class="seg" role="group" aria-label="Values">
+        <button type="button" data-set="mode" data-value="value">£</button>
+        <button type="button" data-set="mode" data-value="percent">% of total</button>
+      </div>
+      <div class="seg" role="group" aria-label="Chart type">
+        <button type="button" data-set="chart" data-value="bars">Bars</button>
+        <button type="button" data-set="chart" data-value="lines">Stacked lines</button>
+      </div>
+      <label class="check"><input type="checkbox" id="show-events"> Events</label>
     </div>
 
     <section class="card">
-      <h2>By category, month end</h2>
+      <h2 id="chart-title">By category, month end</h2>
       <ul class="legend" id="legend"></ul>
       <div class="chart-wrap">
         <svg id="chart" role="img" aria-label="Stacked monthly net worth by category"></svg>

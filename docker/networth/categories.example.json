@@ -1,5 +1,6 @@
 {
   "fireLabel": "FIRE number",
+  "milestoneStep": 100000,
   "categories": [
     { "name": "Property", "accounts": ["Home", "Mortgage"] },
     { "name": "Pension", "accounts": ["Workplace pension", "SIPP"], "fire": true },
@@ -9,5 +10,9 @@
     { "name": "Cash", "accounts": ["Current account", "Savings", "Credit card"], "fire": true },
     { "name": "Assets", "accounts": ["Car"] }
   ],
-  "exclude": ["Joint holiday pot"]
+  "exclude": ["Joint holiday pot"],
+  "events": [
+    { "date": "2022-05", "label": "Bought house" },
+    { "date": "2023-09", "label": "New job" }
+  ]
 }

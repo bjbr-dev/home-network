@@ -100,3 +100,36 @@ test('buildReport copes with no data', () => {
   const r = buildReport([{ name: 'Bank', transactions: [] }], config, '2025-01-31');
   assert.deepEqual(r.rows, []);
 });
+
+import { buildEvents, findMilestones } from '../src/networth.js';
+
+test('buildEvents keys events to months in range and sorts them', () => {
+  const months = ['2024-01', '2024-02', '2024-03'];
+  const events = [
+    { date: '2024-03-15', label: 'Later' },
+    { date: '2024-01', label: 'Earlier' },
+    { date: '2019-05', label: 'Before history' },
+    { date: '2024-02' }, // no label
+  ];
+  assert.deepEqual(buildEvents(events, months), [
+    { month: '2024-01', label: 'Earlier' },
+    { month: '2024-03', label: 'Later' },
+  ]);
+  assert.deepEqual(buildEvents(undefined, months), []);
+});
+
+test('findMilestones marks the first month each £100k is reached', () => {
+  const rows = [
+    { month: '2024-01', total: 164_000_00 }, // starting point isn't a milestone
+    { month: '2024-02', total: 199_000_00 },
+    { month: '2024-03', total: 201_000_00 }, // £200k
+    { month: '2024-04', total: 195_000_00 }, // dip...
+    { month: '2024-05', total: 205_000_00 }, // ...recovery isn't repeated
+    { month: '2024-06', total: 420_000_00 }, // jump past £300k and £400k: one, for £400k
+  ];
+  assert.deepEqual(findMilestones(rows, 100_000), [
+    { month: '2024-03', amount: 200_000_00 },
+    { month: '2024-06', amount: 400_000_00 },
+  ]);
+  assert.deepEqual(findMilestones(rows, 0), []);
+});

@@ -8,18 +8,22 @@ const $ = (id) => document.getElementById(id);
 const gbp = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
 const gbpCompact = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', notation: 'compact', maximumFractionDigits: 1 });
 const pct = new Intl.NumberFormat('en-GB', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' });
+const share = new Intl.NumberFormat('en-GB', { style: 'percent', maximumFractionDigits: 1 });
 const money = (pence) => gbp.format(pence / 100);
 const signedMoney = (pence) => (pence > 0 ? '+' : '') + money(pence);
 const monthLabel = (m, style = 'short') =>
   new Date(`${m}-01T00:00:00`).toLocaleDateString('en-GB', { month: style, year: 'numeric' });
 
-let report = null;
-let range = Number(localStorageGet('range') ?? 36);
+// View settings, remembered per browser.
+const DEFAULTS = { range: '36', scope: 'all', mode: 'value', chart: 'bars', events: 'on' };
+const view = Object.fromEntries(Object.entries(DEFAULTS).map(([k, v]) => [k, stored(k) ?? v]));
 
-function localStorageGet(key) {
+let report = null;
+
+function stored(key) {
   try { return localStorage.getItem(`networth:${key}`); } catch { return null; }
 }
-function localStorageSet(key, value) {
+function store(key, value) {
   try { localStorage.setItem(`networth:${key}`, value); } catch { /* ignore */ }
 }
 
@@ -36,7 +40,7 @@ function svg(tag, attrs = {}) {
 }
 
 // Colour follows the category's position in the config, never its rank, so
-// filtering the range never repaints anything. "Other" is always grey.
+// filters never repaint anything. "Other" is always grey.
 function colourVar(category) {
   if (category === 'Other') return '--other';
   const i = report.categoryOrder.indexOf(category);
@@ -57,6 +61,52 @@ function legendItem(category) {
   return li;
 }
 
+/** Categories in view, per the All accounts / FIRE filter. */
+function scopedCategories() {
+  if (view.scope === 'fire') return report.categories.filter((c) => report.fireCategories.includes(c));
+  return report.categories;
+}
+
+/**
+ * Rows for the selected range and scope, with totals and changes worked out
+ * over just the categories in view (so FIRE-only shows FIRE growth).
+ */
+function scopedRows() {
+  const cats = scopedCategories();
+  const all = report.rows.map((r) => {
+    const total = cats.reduce((s, c) => s + r.byCategory[c], 0);
+    return { month: r.month, byCategory: r.byCategory, total };
+  });
+  all.forEach((row, i) => {
+    const prev = all[i - 1];
+    row.change = prev ? row.total - prev.total : null;
+    row.changePct = prev && prev.total !== 0 ? row.change / Math.abs(prev.total) : null;
+    const window = all.slice(Math.max(1, i - 11), i + 1).map((r) => r.changePct).filter((p) => p !== null);
+    row.rollingAvgPct = i >= 12 && window.length ? window.reduce((s, p) => s + p, 0) / window.length : null;
+    const yearAgo = all[i - 12];
+    row.annualChange = yearAgo ? row.total - yearAgo.total : null;
+    row.annualChangePct = yearAgo && yearAgo.total !== 0 ? row.annualChange / Math.abs(yearAgo.total) : null;
+  });
+  const range = Number(view.range);
+  return range > 0 ? all.slice(-range) : all;
+}
+
+/** A category's plotted value: pence, or its share of the scoped total. */
+function plotted(row, c) {
+  if (view.mode !== 'percent') return row.byCategory[c];
+  return row.total > 0 ? row.byCategory[c] / row.total : 0;
+}
+const fmtPlotted = (v) => (view.mode === 'percent' ? share.format(v) : money(v));
+
+/** Events and milestones keyed by month. */
+function annotationsByMonth() {
+  const map = new Map();
+  const add = (month, item) => map.set(month, [...(map.get(month) ?? []), item]);
+  for (const e of report.events ?? []) add(e.month, { kind: 'event', label: e.label });
+  for (const m of report.milestones ?? []) add(m.month, { kind: 'milestone', label: gbpCompact.format(m.amount / 100) });
+  return map;
+}
+
 function renderSummary() {
   const rows = report.rows;
   const last = rows[rows.length - 1];
@@ -73,6 +123,7 @@ function renderSummary() {
   }
   $('fire-label').textContent = report.fireLabel;
   $('fire').textContent = money(last.fire);
+  $('scope-fire').textContent = report.fireLabel.replace(/ number$/i, '') || 'FIRE';
 
   // Today's composition as a segmented bar (positive categories only).
   const parts = report.categories
@@ -85,13 +136,12 @@ function renderSummary() {
   legend.replaceChildren();
   bar.setAttribute('aria-label', parts.map((p) => `${p.c} ${money(p.v)}`).join(', '));
   for (const p of parts) {
-    const share = p.v / whole;
-    const block = el('div', { title: `${p.c}: ${money(p.v)} (${Math.round(share * 100)}%)` });
+    const s = p.v / whole;
+    const block = el('div', { title: `${p.c}: ${money(p.v)} (${Math.round(s * 100)}%)` });
     block.style.flex = `${p.v} 1 0`;
     block.style.background = colour(p.c);
     if (DARK_LABEL_SLOTS.has(colourVar(p.c))) block.style.color = '#0b0b0b';
-    // Only print the share where it fits comfortably.
-    if (share >= 0.07) block.textContent = `${Math.round(share * 100)}%`;
+    if (s >= 0.07) block.textContent = `${Math.round(s * 100)}%`;
     bar.append(block);
     legend.append(legendItem(p.c));
   }
@@ -104,15 +154,66 @@ function niceStep(span, targetTicks) {
   return (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
 }
 
+/** Lay event labels out in rows so they don't overlap; returns the row count. */
+function placeLabels(chart, items, plotRight) {
+  const rows = []; // right edge of the last label in each row
+  const MAX_ROWS = 3;
+  for (const item of items) {
+    const text = svg('text', { class: item.kind === 'event' ? 'event-label' : 'milestone-label' });
+    text.textContent = item.label;
+    chart.append(text);
+    const w = text.getComputedTextLength();
+    // Text sits to the right of its line, or to the left near the right edge.
+    const anchorEnd = item.x + 4 + w > plotRight;
+    const left = anchorEnd ? item.x - 4 - w : item.x + 4;
+    let row = rows.findIndex((right) => right + 8 < left);
+    if (row === -1 && rows.length < MAX_ROWS) row = rows.push(-Infinity) - 1;
+    if (row === -1) {
+      text.remove(); // no room: the line stays, the tooltip and table carry it
+      item.row = null;
+      continue;
+    }
+    rows[row] = left + w;
+    item.row = row;
+    item.text = text;
+    text.setAttribute('x', anchorEnd ? item.x - 4 : item.x + 4);
+    text.setAttribute('text-anchor', anchorEnd ? 'end' : 'start');
+  }
+  return rows.length;
+}
+
 function renderChart() {
-  const rows = range > 0 ? report.rows.slice(-range) : report.rows;
-  const cats = report.categories;
+  const rows = scopedRows();
+  const cats = scopedCategories();
+  const notes = view.events === 'on' ? annotationsByMonth() : new Map();
   const chart = $('chart');
   const width = Math.max(320, chart.parentElement.clientWidth);
-  const height = 360;
+  const percent = view.mode === 'percent';
+  $('chart-title').textContent = `${view.scope === 'fire' ? report.fireLabel.replace(/ number$/i, '') + ' categories' : 'By category'}, ${percent ? 'share of total' : 'month end'}`;
+  $('legend').replaceChildren(...cats.map(legendItem));
+
+  chart.replaceChildren();
   const m = { top: 12, right: 8, bottom: 28, left: 64 };
   const plotW = width - m.left - m.right;
+  const slot = plotW / rows.length;
+  const xCenter = (i) => m.left + slot * i + slot / 2;
+
+  // Event labels first: how many rows they need sets the top margin.
+  const items = [];
+  rows.forEach((r, i) => {
+    for (const n of notes.get(r.month) ?? []) items.push({ ...n, x: xCenter(i), i });
+  });
+  // Events take label space before milestones.
+  items.sort((a, b) => (a.kind === b.kind ? a.i - b.i : a.kind === 'event' ? -1 : 1));
+  const labelRows = placeLabels(chart, items, width - m.right);
+  const LINE_H = 16;
+  m.top = 12 + labelRows * LINE_H;
+  const height = 340 + labelRows * LINE_H;
   const plotH = height - m.top - m.bottom;
+  chart.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  for (const item of items) {
+    if (item.text) item.text.setAttribute('y', 12 + item.row * LINE_H);
+  }
 
   // Positive categories stack up from zero, negative ones stack down.
   const stacks = rows.map((r) => {
@@ -120,31 +221,27 @@ function renderChart() {
     let down = 0;
     const segs = [];
     for (const c of cats) {
-      const v = r.byCategory[c];
+      const v = plotted(r, c);
       if (v > 0) { segs.push({ c, from: up, to: up + v }); up += v; }
       else if (v < 0) { segs.push({ c, from: down, to: down + v }); down += v; }
+      else segs.push({ c, from: up, to: up });
     }
     return { row: r, segs, up, down };
   });
   const maxV = Math.max(0, ...stacks.map((s) => s.up));
   const minV = Math.min(0, ...stacks.map((s) => s.down));
-  const step = niceStep((maxV - minV) || 1, 5);
-  const top = Math.ceil(maxV / step) * step;
-  const bottom = Math.floor(minV / step) * step;
+  const step = percent ? 0.25 : niceStep((maxV - minV) || 1, 5);
+  // The small epsilon stops 1.0000000002 (float rounding) adding an empty tick.
+  const top = Math.max(percent ? 1 : 0, Math.ceil(maxV / step - 1e-9) * step);
+  const bottom = Math.floor(minV / step + 1e-9) * step;
   const y = (v) => m.top + plotH - ((v - bottom) / (top - bottom || 1)) * plotH;
-
-  const slot = plotW / rows.length;
-  const barW = Math.max(1, Math.min(24, slot - 2));
-
-  chart.replaceChildren();
-  chart.setAttribute('viewBox', `0 0 ${width} ${height}`);
 
   // Gridlines and y ticks.
   const grid = svg('g');
   for (let v = bottom; v <= top + step / 2; v += step) {
-    grid.append(svg('line', { x1: m.left, x2: width - m.right, y1: y(v), y2: y(v), stroke: v === 0 ? 'var(--axis)' : 'var(--grid)', 'stroke-width': 1 }));
+    grid.append(svg('line', { x1: m.left, x2: width - m.right, y1: y(v), y2: y(v), stroke: Math.abs(v) < 1e-9 ? 'var(--axis)' : 'var(--grid)', 'stroke-width': 1 }));
     const label = svg('text', { x: m.left - 8, y: y(v) + 4, 'text-anchor': 'end' });
-    label.textContent = gbpCompact.format(v / 100);
+    label.textContent = percent ? share.format(v) : gbpCompact.format(v / 100);
     grid.append(label);
   }
   chart.append(grid);
@@ -154,13 +251,60 @@ function renderChart() {
   rows.forEach((r, i) => {
     const [yr, mo] = r.month.split('-').map(Number);
     if (mo === 1 && yr % everyYears === 0) {
-      const t = svg('text', { x: m.left + slot * i + slot / 2, y: height - 8, 'text-anchor': 'middle' });
+      const t = svg('text', { x: xCenter(i), y: height - 8, 'text-anchor': 'middle' });
       t.textContent = String(yr);
       chart.append(t);
     }
   });
 
-  const bars = svg('g');
+  // Event reference lines sit behind the data.
+  const refs = svg('g');
+  for (const item of items) {
+    refs.append(svg('line', {
+      x1: item.x, x2: item.x, y1: item.text ? 12 + item.row * LINE_H + 4 : m.top, y2: m.top + plotH,
+      stroke: 'var(--ink-2)', 'stroke-width': item.kind === 'event' ? 1.5 : 1,
+      'stroke-dasharray': item.kind === 'event' ? '6 4' : '2 3', opacity: item.kind === 'event' ? 0.8 : 0.6,
+    }));
+  }
+
+  const marks = svg('g');
+  if (view.chart === 'lines') {
+    chart.append(refs);
+    drawLines(marks, stacks, cats, xCenter, y);
+  } else {
+    drawBars(marks, stacks, slot, m, y);
+    chart.append(refs);
+  }
+  chart.append(marks);
+
+  // Crosshair + one hit target per month, the full slot wide.
+  const cross = svg('line', { y1: m.top, y2: m.top + plotH, stroke: 'var(--ink-2)', 'stroke-width': 1, visibility: 'hidden' });
+  chart.append(cross);
+  const hits = svg('g');
+  stacks.forEach((s, i) => {
+    const hit = svg('rect', { x: m.left + slot * i, y: m.top, width: slot, height: plotH, fill: 'transparent' });
+    hit.addEventListener('pointerenter', () => {
+      if (view.chart === 'lines') {
+        cross.setAttribute('x1', xCenter(i));
+        cross.setAttribute('x2', xCenter(i));
+        cross.setAttribute('visibility', 'visible');
+      } else {
+        for (const g of marks.children) g.style.opacity = Number(g.dataset.i) === i ? '1' : '0.45';
+      }
+      showTip(s.row, cats, notes.get(s.row.month) ?? [], xCenter(i), m);
+    });
+    hits.append(hit);
+  });
+  hits.addEventListener('pointerleave', () => {
+    $('tip').style.display = 'none';
+    cross.setAttribute('visibility', 'hidden');
+    for (const g of marks.children) g.style.opacity = '1';
+  });
+  chart.append(hits);
+}
+
+function drawBars(group, stacks, slot, m, y) {
+  const barW = Math.max(1, Math.min(24, slot - 2));
   stacks.forEach((s, i) => {
     const x = m.left + slot * i + (slot - barW) / 2;
     const col = svg('g', { 'data-i': i });
@@ -172,71 +316,89 @@ function renderChart() {
       // 2px surface gap between stacked segments.
       const h = Math.max(0, y2 - y1 - 2);
       if (h <= 0) return;
-      const top = seg.to > seg.from ? y1 : y1 + 2;
+      const yTop = seg.to > seg.from ? y1 : y1 + 2;
       const r = Math.min(4, barW / 2, h);
       const rt = roundTop ? r : 0;
       const rb = roundBottom ? r : 0;
-      const d = `M${x},${top + rt} q0,-${rt} ${rt},-${rt} h${barW - 2 * rt} q${rt},0 ${rt},${rt}`
+      const d = `M${x},${yTop + rt} q0,-${rt} ${rt},-${rt} h${barW - 2 * rt} q${rt},0 ${rt},${rt}`
         + ` v${h - rt - rb} q0,${rb} -${rb},${rb} h-${barW - 2 * rb} q-${rb},0 -${rb},-${rb} z`;
       col.append(svg('path', { d, fill: colour(seg.c) }));
     };
     positives.forEach((seg, j) => draw(seg, j === positives.length - 1, false));
     negatives.forEach((seg, j) => draw(seg, false, j === negatives.length - 1));
-    bars.append(col);
+    group.append(col);
   });
-  chart.append(bars);
-
-  // One hit target per month, the full slot wide and full height.
-  const hits = svg('g');
-  stacks.forEach((s, i) => {
-    const hit = svg('rect', { x: m.left + slot * i, y: m.top, width: slot, height: plotH, fill: 'transparent' });
-    hit.addEventListener('pointerenter', () => showTip(s.row, i, slot, m, bars));
-    hits.append(hit);
-  });
-  hits.addEventListener('pointerleave', () => hideTip(bars));
-  chart.append(hits);
 }
 
-function showTip(row, i, slot, m, bars) {
-  for (const g of bars.children) g.style.opacity = Number(g.dataset.i) === i ? '1' : '0.45';
+// Stacked lines, like Excel's: each category's band is a light wash with a
+// 2px line along its top edge.
+function drawLines(group, stacks, cats, xCenter, y) {
+  cats.forEach((c, ci) => {
+    const pts = stacks.map((s, i) => ({ x: xCenter(i), from: s.segs[ci].from, to: s.segs[ci].to }));
+    if (pts.every((p) => p.from === p.to)) return;
+    const top = pts.map((p) => `${p.x},${y(p.to)}`);
+    const base = [...pts].reverse().map((p) => `${p.x},${y(p.from)}`);
+    group.append(svg('polygon', { points: [...top, ...base].join(' '), fill: colour(c), 'fill-opacity': 0.18 }));
+    // Only draw the edge where the category holds something, so an empty
+    // category's line doesn't sit on top of the one below it.
+    const has = pts.map((p) => p.from !== p.to);
+    let run = [];
+    const flush = () => {
+      if (run.length > 1) {
+        group.append(svg('polyline', {
+          points: run.join(' '), fill: 'none', stroke: colour(c), 'stroke-width': 2,
+          'stroke-linejoin': 'round', 'stroke-linecap': 'round',
+        }));
+      }
+      run = [];
+    };
+    pts.forEach((p, i) => {
+      // Include the neighbours of a non-empty point so the line rises from,
+      // and falls back to, the band below.
+      if (has[i] || has[i - 1] || has[i + 1]) run.push(top[i]);
+      else flush();
+    });
+    flush();
+  });
+}
+
+function showTip(row, cats, notes, x, m) {
   const tip = $('tip');
   tip.replaceChildren(el('div', { class: 'tip-title' }, monthLabel(row.month, 'long')));
-  for (const c of [...report.categories].reverse()) {
+  for (const c of [...cats].reverse()) {
     const v = row.byCategory[c];
     if (v === 0) continue;
     const r = el('div', { class: 'tip-row' });
     const key = el('span', { class: 'line' });
     key.style.background = colour(c);
-    r.append(key, el('span', {}, c), el('strong', {}, money(v)));
+    const value = view.mode === 'percent' ? `${share.format(plotted(row, c))} · ${gbpCompact.format(v / 100)}` : money(v);
+    r.append(key, el('span', {}, c), el('strong', {}, value));
     tip.append(r);
   }
   const total = el('div', { class: 'tip-row tip-total' });
-  total.append(el('span'), el('span', {}, 'Total'), el('strong', {}, money(row.total)));
+  total.append(el('span'), el('span', {}, view.scope === 'fire' ? report.fireLabel : 'Total'), el('strong', {}, money(row.total)));
   tip.append(total);
-  if (row.change !== null) {
-    tip.append(el('div', { class: 'muted' }, `${signedMoney(row.change)} on the month`));
-  }
+  if (row.change !== null) tip.append(el('div', { class: 'muted' }, `${signedMoney(row.change)} on the month`));
+  for (const n of notes) tip.append(el('div', { class: 'tip-event' }, n.kind === 'milestone' ? `Passed ${n.label}` : n.label));
 
   const chart = $('chart');
   const scale = chart.clientWidth / chart.viewBox.baseVal.width;
   tip.style.display = 'block';
-  const xPx = (m.left + slot * (i + 0.5)) * scale;
+  const xPx = x * scale;
   const left = xPx + 16 + tip.offsetWidth > chart.clientWidth ? xPx - 16 - tip.offsetWidth : xPx + 16;
   tip.style.left = `${Math.max(0, left)}px`;
   tip.style.top = `${m.top * scale}px`;
 }
 
-function hideTip(bars) {
-  $('tip').style.display = 'none';
-  for (const g of bars.children) g.style.opacity = '1';
-}
-
 function renderTable() {
-  const rows = range > 0 ? report.rows.slice(-range) : report.rows;
+  const rows = scopedRows();
+  const cats = scopedCategories();
+  const notes = annotationsByMonth();
   const table = $('table');
   table.replaceChildren();
   const head = el('tr');
-  const columns = ['Month', ...report.categories, 'Total', 'Change', 'Change %', '12m avg', 'Annual change', 'Annual %', report.fireLabel];
+  const totalLabel = view.scope === 'fire' ? report.fireLabel : 'Total';
+  const columns = ['Month', ...cats, totalLabel, 'Change', 'Change %', '12m avg', 'Annual change', 'Annual %', 'Events'];
   for (const c of columns) head.append(el('th', { scope: 'col' }, c));
   const thead = el('thead');
   thead.append(head);
@@ -246,14 +408,15 @@ function renderTable() {
   for (const r of [...rows].reverse()) {
     const tr = el('tr');
     tr.append(el('td', {}, monthLabel(r.month)));
-    for (const c of report.categories) tr.append(el('td', {}, money(r.byCategory[c])));
+    for (const c of cats) tr.append(el('td', {}, fmtPlotted(plotted(r, c))));
     tr.append(el('td', { class: 'total' }, money(r.total)));
     tr.append(el('td', {}, fmtMoney(r.change)));
     tr.append(el('td', {}, fmtPct(r.changePct)));
     tr.append(el('td', {}, fmtPct(r.rollingAvgPct)));
     tr.append(el('td', {}, fmtMoney(r.annualChange)));
     tr.append(el('td', {}, fmtPct(r.annualChangePct)));
-    tr.append(el('td', {}, money(r.fire)));
+    const events = (notes.get(r.month) ?? []).map((n) => (n.kind === 'milestone' ? `Passed ${n.label}` : n.label));
+    tr.append(el('td', { class: 'event' }, events.join(' · ')));
     tbody.append(tr);
   }
   table.append(thead, tbody);
@@ -262,7 +425,7 @@ function renderTable() {
 function renderAccounts() {
   const wrap = $('accounts');
   wrap.replaceChildren();
-  for (const c of report.categories) {
+  for (const c of scopedCategories()) {
     const accounts = report.accounts.filter((a) => a.category === c && (a.balance !== 0 || !a.closed));
     if (accounts.length === 0) continue;
     const box = el('div');
@@ -281,17 +444,24 @@ function renderAccounts() {
   }
 }
 
-function renderAll() {
-  if (!report || report.rows.length === 0) return;
-  for (const b of document.querySelectorAll('[data-range]')) {
-    b.setAttribute('aria-pressed', String(Number(b.dataset.range) === range));
+function syncControls() {
+  for (const b of document.querySelectorAll('[data-set]')) {
+    b.setAttribute('aria-pressed', String(view[b.dataset.set] === b.dataset.value));
   }
-  const legend = $('legend');
-  legend.replaceChildren(...report.categories.map(legendItem));
-  renderSummary();
+  $('show-events').checked = view.events === 'on';
+}
+
+function renderView() {
+  syncControls();
   renderChart();
   renderTable();
   renderAccounts();
+}
+
+function renderAll() {
+  if (!report || report.rows.length === 0) return;
+  renderSummary();
+  renderView();
 
   const unmapped = $('unmapped');
   unmapped.hidden = report.unmapped.length === 0;
@@ -318,17 +488,23 @@ async function load(force = false) {
   }
 }
 
-for (const b of document.querySelectorAll('[data-range]')) {
+for (const b of document.querySelectorAll('[data-set]')) {
   b.addEventListener('click', () => {
-    range = Number(b.dataset.range);
-    localStorageSet('range', range);
-    renderAll();
+    view[b.dataset.set] = b.dataset.value;
+    store(b.dataset.set, b.dataset.value);
+    if (report) renderView();
   });
 }
+$('show-events').addEventListener('change', (e) => {
+  view.events = e.target.checked ? 'on' : 'off';
+  store('events', view.events);
+  if (report) renderChart();
+});
 $('refresh').addEventListener('click', () => load(true));
 let resizeTimer;
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => report && renderChart(), 150);
 });
+syncControls();
 load();
