@@ -83,7 +83,7 @@ Open **Settings → Network & Internet → Advanced network settings → [your a
 
 To verify it's working:
 ```sh
-nslookup actualbudget.home.bjbr.me
+nslookup budget.home.bjbr.me
 ```
 
 It should return `192.168.0.5`.
@@ -185,7 +185,7 @@ Both use the `alpine/git` image to pull (so git doesn't need to be installed on 
 | Device/Service | IP | Port | Domain |
 |-----------------|--------------|------|--------|
 | UGREEN NAS | 192.168.0.5 | — | — |
-| ActualBudget | 192.168.0.5 | 5006 | `actualbudget.home.bjbr.me` |
+| ActualBudget | 192.168.0.5 | 5006 | `budget.home.bjbr.me` |
 | Net worth | 192.168.0.5 | 3000 | `networth.home.bjbr.me` |
 | Immich | 192.168.0.5 | 2283 | `photos.home.bjbr.me` |
 | Home Assistant (Pi) | 192.168.0.6 | 8123 | — |
