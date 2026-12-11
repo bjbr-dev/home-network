@@ -132,4 +132,10 @@ test('findMilestones marks the first month each £100k is reached', () => {
     { month: '2024-06', amount: 400_000_00 },
   ]);
   assert.deepEqual(findMilestones(rows, 0), []);
+  // A custom value picks a different series, e.g. the FIRE total.
+  const fire = rows.map((r) => ({ ...r, fire: r.total / 2 }));
+  assert.deepEqual(findMilestones(fire, 100_000, (r) => r.fire), [
+    { month: '2024-03', amount: 100_000_00 },
+    { month: '2024-06', amount: 200_000_00 },
+  ]);
 });

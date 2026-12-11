@@ -99,15 +99,15 @@ export function buildEvents(events = [], months) {
  * (default every £100k). A jump past several multiples in one month gives
  * one milestone, for the highest. Dips and recoveries don't repeat it.
  */
-export function findMilestones(rows, stepPounds) {
+export function findMilestones(rows, stepPounds, value = (r) => r.total) {
   const step = stepPounds * 100;
   if (!(step > 0)) return [];
   const milestones = [];
   if (rows.length === 0) return milestones;
   // Whatever you already had when the history starts isn't a milestone.
-  let best = Math.max(0, Math.floor(rows[0].total / step));
+  let best = Math.max(0, Math.floor(value(rows[0]) / step));
   for (const row of rows.slice(1)) {
-    const reached = Math.floor(row.total / step);
+    const reached = Math.floor(value(row) / step);
     if (reached > best) {
       milestones.push({ month: row.month, amount: reached * step });
       best = reached;
@@ -136,7 +136,7 @@ export function buildReport(accounts, config, today) {
       categoryOrder: config.categories.map((c) => c.name),
       fireCategories: [],
       events: [],
-      milestones: [],
+      milestones: { all: [], fire: [] },
       rows: [],
       accounts: [],
       unmapped: [],
@@ -191,7 +191,11 @@ export function buildReport(accounts, config, today) {
 
   return {
     events: buildEvents(config.events, months),
-    milestones: findMilestones(rows, config.milestoneStep ?? 100_000),
+    // Separate sets for the two views, so FIRE-only marks FIRE milestones.
+    milestones: {
+      all: findMilestones(rows, config.milestoneStep ?? 100_000),
+      fire: findMilestones(rows, config.milestoneStep ?? 100_000, (r) => r.fire),
+    },
     fireCategories: categories.filter((c) => fireCategories.has(c)),
     months,
     categories,
