@@ -82,6 +82,41 @@ export function categorise(accountNames, config) {
 }
 
 /**
+ * Events from the config ({ date: "YYYY-MM" or "YYYY-MM-DD", label }),
+ * keyed to a month and limited to months the report covers.
+ */
+export function buildEvents(events = [], months) {
+  const inRange = new Set(months);
+  return events
+    .filter((e) => e && typeof e.date === 'string' && e.label)
+    .map((e) => ({ month: monthOf(e.date), label: String(e.label) }))
+    .filter((e) => inRange.has(e.month))
+    .sort((a, b) => a.month.localeCompare(b.month));
+}
+
+/**
+ * The first month net worth reaches each multiple of `stepPounds`
+ * (default every £100k). A jump past several multiples in one month gives
+ * one milestone, for the highest. Dips and recoveries don't repeat it.
+ */
+export function findMilestones(rows, stepPounds) {
+  const step = stepPounds * 100;
+  if (!(step > 0)) return [];
+  const milestones = [];
+  if (rows.length === 0) return milestones;
+  // Whatever you already had when the history starts isn't a milestone.
+  let best = Math.max(0, Math.floor(rows[0].total / step));
+  for (const row of rows.slice(1)) {
+    const reached = Math.floor(row.total / step);
+    if (reached > best) {
+      milestones.push({ month: row.month, amount: reached * step });
+      best = reached;
+    }
+  }
+  return milestones;
+}
+
+/**
  * Build the full report.
  *
  * accounts: [{ name, closed, transactions: [{ date, amount }] }]
@@ -99,6 +134,9 @@ export function buildReport(accounts, config, today) {
       months: [],
       categories: [],
       categoryOrder: config.categories.map((c) => c.name),
+      fireCategories: [],
+      events: [],
+      milestones: [],
       rows: [],
       accounts: [],
       unmapped: [],
@@ -152,6 +190,9 @@ export function buildReport(accounts, config, today) {
   const categories = categoryNames.filter((c) => rows.some((r) => r.byCategory[c] !== 0));
 
   return {
+    events: buildEvents(config.events, months),
+    milestones: findMilestones(rows, config.milestoneStep ?? 100_000),
+    fireCategories: categories.filter((c) => fireCategories.has(c)),
     months,
     categories,
     // Full configured order, including empty categories, so colours stay

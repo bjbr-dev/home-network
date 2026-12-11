@@ -92,6 +92,8 @@ It should return `192.168.0.5`.
 
 `docker/networth` is a small read-only dashboard that groups ActualBudget's account balances into categories (Property, Pension, ISA, Cash, …) and shows them month by month: a stacked chart, a monthly table with change, 12-month rolling average and annual change, and a FIRE number (the sum of the categories marked `"fire": true`). It reads the budget through the official `@actual-app/api` package and never writes to it.
 
+The chart can show stacked bars or stacked lines, in pounds or as a percentage of the total (useful for the investment mix), for all accounts or just the FIRE categories. Life events from `categories.json` and every £100k milestone are marked on the chart, and listed in the table.
+
 **1. Add the Actual credentials as a local secret**
 
 Create `docker/networth/networth.env` (gitignored, like Caddy's `cloudflare.env`):
@@ -108,7 +110,7 @@ The Sync ID is in Actual under **Settings → Show advanced settings**.
 ```sh
 mkdir -p /volume1/docker-data/networth/cache /volume1/docker-data/networth/config
 ```
-Then create `/volume1/docker-data/networth/config/categories.json`, using [`docker/networth/categories.example.json`](docker/networth/categories.example.json) as the template. It lives outside the repo because it names real accounts. Account names must match Actual's exactly (case doesn't matter). Colours follow the order categories are listed in, so keep the order stable. Accounts in `exclude` are left out entirely; any account that holds money but isn't listed shows up as **Other**, with a warning at the top of the page. The file is re-read on every refresh, so edits apply without a restart.
+Then create `/volume1/docker-data/networth/config/categories.json`, using [`docker/networth/categories.example.json`](docker/networth/categories.example.json) as the template. It lives outside the repo because it names real accounts. Account names must match Actual's exactly (case doesn't matter). Colours follow the order categories are listed in, so keep the order stable. Life events go in an `events` list (`{ "date": "2022-05", "label": "Bought house" }`); milestones are worked out automatically every `milestoneStep` pounds (default 100000). Accounts in `exclude` are left out entirely; any account that holds money but isn't listed shows up as **Other**, with a warning at the top of the page. The file is re-read on every refresh, so edits apply without a restart.
 
 **3. Deploy**
 
