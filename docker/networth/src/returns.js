@@ -3,6 +3,8 @@
 //
 // Every transaction is sorted into one kind, so for any account or group:
 //   starting value + money put in + moved between accounts + returns = value
+// "Moved" is only for accounts sharing a tax allowance, like two ISAs. Money
+// going into an ISA from anywhere else is paid in, as it uses the allowance.
 import { monthOf, monthRange } from './networth.js';
 
 /** Money in or out, in the order the page shows it. Share tax is negative. */
@@ -169,9 +171,14 @@ function summarise(name, holdings, all, { asOf, years, months, config }) {
       ...x,
       isReturn: x.kind === 'growth' || x.kind === 'charge' || (x.kind === 'move' && members.has(x.to)),
     }));
+  const shared = new Set(config.sharedAllowance ?? []);
+  const allowance = (h) => (shared.has(h.category) ? 'shared' : h.category);
+  const flowOf = (x) => {
+    if (x.kind !== 'move' || x.isReturn) return x.kind;
+    return allowance(x.holding) === allowance(x.to) ? 'moved' : 'own';
+  };
   const flowsIn = (list) => ({
-    ...Object.fromEntries(FLOWS.map((k) => [k, sum(list.filter((x) => x.kind === k))])),
-    moved: sum(list.filter((x) => x.kind === 'move' && !x.isReturn)),
+    ...Object.fromEntries([...FLOWS, 'moved'].map((k) => [k, sum(list.filter((x) => flowOf(x) === k))])),
     unknown: sum(list.filter((x) => x.kind === 'unknown')),
     charges: sum(list.filter((x) => x.kind === 'charge')),
   });

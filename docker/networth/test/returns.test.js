@@ -8,13 +8,15 @@ const config = {
     { name: 'Property', accounts: ['Home', 'Mortgage'] },
     { name: 'Pension', accounts: ['Old pension', 'New pension'] },
     { name: 'ISAs', accounts: ['ISA', 'ISA (old)'] },
+    { name: 'Cash ISAs', accounts: ['Cash ISA'] },
     { name: 'General', accounts: ['GIA', 'Coins', 'Shares'] },
     { name: 'Cash', accounts: ['Bank', 'Savings'] },
     { name: 'Unvested', accounts: ['Unvested'], counted: false },
   ],
   exclude: ['Joint'],
   returns: {
-    categories: ['Pension', 'ISAs', 'General'],
+    categories: ['Pension', 'ISAs', 'Cash ISAs', 'General'],
+    sharedAllowance: ['ISAs', 'Cash ISAs'],
     merge: { ISA: ['ISA', 'ISA (old)'] },
     payrollPayees: ['Employer'],
     taxReliefPayees: ['HMRC'],
@@ -87,7 +89,7 @@ test('unlinked pension moves are not new money, and the difference is a return',
   assertBalances(r);
 });
 
-test('a transfer between investments nets to zero in the total', () => {
+test('money into an ISA from another investment is paid in, and nets to zero in the total', () => {
   const r = build([
     account('GIA', [
       tx('2024-01-01', 500, 'Bank', '#contribution', 'Bank'),
@@ -97,9 +99,20 @@ test('a transfer between investments nets to zero in the total', () => {
     // Actual copies the notes to the paying side; the bank isn't an investment.
     account('Bank', [tx('2024-01-01', -500, 'GIA', '#contribution', 'GIA')]),
   ]);
-  assert.equal(named(r, 'General').moved, -200_00);
-  assert.equal(named(r, 'ISAs').moved, 200_00);
+  assert.deepEqual([named(r, 'General').own, named(r, 'General').moved], [300_00, 0]);
+  assert.deepEqual([named(r, 'ISAs').own, named(r, 'ISAs').moved], [200_00, 0]);
   assert.deepEqual([r.total.own, r.total.moved, r.total.returns], [500_00, 0, 0]);
+  assertBalances(r);
+});
+
+test('a move between ISAs does not use the allowance, so is not paid in', () => {
+  const r = build([
+    account('Cash ISA', [fromBank('2024-01-01', 100), tx('2024-03-01', -100, 'ISA', '', 'ISA')]),
+    account('ISA', [tx('2024-03-01', 100, 'Cash ISA', '', 'Cash ISA')]),
+  ]);
+  assert.deepEqual([named(r, 'Cash ISAs').own, named(r, 'Cash ISAs').moved], [100_00, -100_00]);
+  assert.deepEqual([named(r, 'ISAs').own, named(r, 'ISAs').moved], [0, 100_00]);
+  assert.deepEqual([r.total.own, r.total.moved], [100_00, 0]);
   assertBalances(r);
 });
 
