@@ -116,6 +116,31 @@ test('a move between ISAs does not use the allowance, so is not paid in', () => 
   assertBalances(r);
 });
 
+test('the ISA allowance counts payments in to today, but not moves or withdrawals', () => {
+  const r = build([
+    account('GIA', [fromBank('2023-01-01', 500), tx('2024-04-30', 1, 'Investment Returns'), tx('2024-05-01', -30, 'ISA', '', 'ISA')]),
+    account('Cash ISA', [fromBank('2023-04-05', 10), fromBank('2023-04-06', 20), tx('2024-05-02', -25, 'ISA', '', 'ISA')]),
+    account('ISA', [
+      tx('2023-01-01', 1000, 'Starting Balance', '#contribution'),
+      tx('2024-05-01', 30, 'GIA', '', 'GIA'),
+      tx('2024-05-02', 25, 'Cash ISA', '', 'Cash ISA'),
+      fromBank('2024-06-01', -40),
+      fromBank('2024-06-20', 5), // after the last valuation
+    ]),
+  ], { allowance: { name: 'ISA', limit: 50 } }, '2024-06-30');
+  assert.equal(r.asOf, '2024-04-30');
+  assert.deepEqual(r.allowance, {
+    name: 'ISA',
+    limit: 50_00,
+    categories: ['ISAs', 'Cash ISAs'],
+    years: [
+      { year: '2022/23', byCategory: [0, 10_00], used: 10_00, left: 40_00 },
+      { year: '2023/24', byCategory: [0, 20_00], used: 20_00, left: 30_00 },
+      { year: '2024/25', byCategory: [35_00, 0], used: 35_00, left: 15_00 },
+    ],
+  });
+});
+
 test('merged accounts act as one, and a closed namesake stays separate', () => {
   const r = build([
     account('ISA (old)', [fromBank('2024-01-01', 100), tx('2024-02-01', -100, 'ISA', '', 'ISA')], { closed: true }),

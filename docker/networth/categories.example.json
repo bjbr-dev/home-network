@@ -25,6 +25,7 @@
   "returns": {
     "categories": ["Pension", "S&S ISA", "Cash ISA", "General investment"],
     "sharedAllowance": ["S&S ISA", "Cash ISA"],
+    "allowance": { "name": "ISA", "limit": 20000 },
     "merge": { "Cash ISA": ["Cash ISA", "Cash ISA (old)"] },
     "payrollPayees": ["My employer"],
     "taxReliefPayees": ["HMRC"],

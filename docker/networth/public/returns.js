@@ -70,6 +70,7 @@ export function renderReturns(data, view, h) {
   renderYearTable(scope, h);
   renderAccountTable(data, h);
   renderMatrix(data, h);
+  renderAllowance(data.allowance, h);
   renderProperty(data.property, h);
   renderCash(data.cash, h);
 }
@@ -357,6 +358,25 @@ function renderMatrix(data, h) {
     tbody.append(tr);
   });
   $('returns-matrix').replaceChildren(headRow(['Account', ...data.years.map(String)], h), tbody);
+}
+
+function renderAllowance(allowance, h) {
+  const { $, el, money } = h;
+  $('returns-allowance').hidden = !allowance;
+  if (!allowance) return;
+  $('returns-allowance-title').textContent = `${allowance.name} allowance`;
+  const tbody = el('tbody');
+  for (const y of [...allowance.years].reverse()) {
+    const tr = el('tr');
+    const left = el('td');
+    if (y.left < 0) left.append(el('span', { class: 'delta down' }, `${money(-y.left)} over`));
+    else left.textContent = money(y.left);
+    tr.append(el('td', {}, y.year), ...y.byCategory.map((v) => plainCell(v, h)), el('td', { class: 'total' }, money(y.used)), left);
+    tbody.append(tr);
+  }
+  $('returns-allowance-table').replaceChildren(
+    headRow(['Tax year', ...allowance.categories, `Used of ${money(allowance.limit)}`, 'Left'], h), tbody,
+  );
 }
 
 function renderProperty(property, h) {

@@ -209,6 +209,34 @@ function summarise(name, holdings, all, { asOf, years, months, config }) {
 }
 
 /**
+ * How much of a yearly allowance was used, from the first tax year with a
+ * payment. Counts to today, not the last valuation, as paying in uses it
+ * straight away. Taking money out doesn't give any back.
+ * config.allowance: { name, limit } in pounds, for the sharedAllowance categories
+ */
+function buildAllowance(all, config, today) {
+  const categories = config.sharedAllowance ?? [];
+  const inside = (h) => categories.includes(h.category);
+  const payments = all.filter((x) => inside(x.holding) && x.amount > 0
+    && (FLOWS.includes(x.kind) || (x.kind === 'move' && !inside(x.to))));
+  if (payments.length === 0) return null;
+  const limit = config.allowance.limit * 100;
+  const years = [];
+  for (let y = Math.min(...payments.map((x) => taxYearStart(x.date))); y <= taxYearStart(today); y += 1) {
+    const year = taxYear(y);
+    const paid = payments.filter((x) => within(x.date, year));
+    const used = sum(paid);
+    years.push({
+      year: year.year,
+      byCategory: categories.map((c) => sum(paid.filter((x) => x.holding.category === c))),
+      used,
+      left: limit - used,
+    });
+  }
+  return { name: config.allowance.name, limit, categories, years };
+}
+
+/**
  * How the equity in a home built up: deposit + payments - interest + growth.
  * config: { home, mortgage, interestPayees }
  */
@@ -318,6 +346,7 @@ export function buildReturns(accounts, fullConfig, today) {
       const { series, ...rest } = summarise(h.name, [h], all, shared); // the chart only shows groups
       return { ...rest, category: h.category, closed: h.closed, note: config.notes?.[h.name] ?? null };
     }),
+    allowance: config.allowance ? buildAllowance(all, config, today) : null,
     property,
     cash: config.cash
       ? years.map((year) => ({ year: year.year, interest: cashIn(interestPayees, year), prizes: cashIn(prizePayees, year) }))

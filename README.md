@@ -123,6 +123,7 @@ Deposits enter the draw after a whole calendar month and reinvested prizes enter
 An optional `returns` block adds a **Returns** tab, which splits each investment's value into money put in and returns, by account, category and tax year:
 - `categories`: the categories that count as investments.
 - `sharedAllowance`: categories that share a tax allowance, such as cash and stocks and shares ISAs. Transfers between them are shown as moved. A transfer between any other two categories is money out of one and paid in to the other, so moving money from a general account into an ISA counts towards what you paid in that tax year.
+- `allowance`: the yearly limit in pounds on paying in to the `sharedAllowance` categories, as `{ "name": "ISA", "limit": 20000 }`. Adds a table of how much was used each tax year, up to today. One limit applies to every year shown, and withdrawals don't give any allowance back, so it doesn't suit a flexible ISA.
 - `merge`: accounts that are really one, as `{ "Name to show": ["Account", "Account (old)"] }`.
 - `payrollPayees` and `taxReliefPayees`: payees whose contributions are shown separately from your own.
 - `transferPayees`: for moves between investments that aren't linked transfers in Actual, the payee mapped to the account the money went to. A payee named after another investment account is already treated as a move.
