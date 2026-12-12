@@ -1,5 +1,6 @@
 // Renders the net worth report from /api/networth. No dependencies.
 import { renderBonds } from './bonds.js';
+import { renderReturns } from './returns.js';
 
 const SLOTS = ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6', '--s7', '--s8'];
 const DARK_LABEL_SLOTS = new Set(['--s4']); // yellow fill takes near-black text
@@ -16,7 +17,7 @@ const monthLabel = (m, style = 'short') =>
   new Date(`${m}-01T00:00:00`).toLocaleDateString('en-GB', { month: style, year: 'numeric' });
 
 // View settings, remembered per browser.
-const DEFAULTS = { range: '36', scope: 'all', mode: 'value', chart: 'bars', events: 'on', milestones: 'off', tab: 'worth', bonds: 'draws' };
+const DEFAULTS = { range: '36', scope: 'all', mode: 'value', chart: 'bars', events: 'on', milestones: 'off', tab: 'worth', bonds: 'draws', returns: 'running', returnsScope: 'All investments' };
 const view = Object.fromEntries(Object.entries(DEFAULTS).map(([k, v]) => [k, stored(k) ?? v]));
 
 let report = null;
@@ -569,8 +570,9 @@ function renderAccounts() {
   }
 }
 
-/** The tab in view. Premium Bonds only exists when the config sets it up. */
+/** The tab in view. Returns and Premium Bonds only exist when the config sets them up. */
 function currentTab() {
+  if (view.tab === 'returns' && report?.returns) return 'returns';
   return view.tab === 'bonds' && report?.premiumBonds ? 'bonds' : 'worth';
 }
 
@@ -586,9 +588,18 @@ function renderView() {
   syncControls();
   // Charts measure their width, so show the panel before drawing in it.
   const tab = currentTab();
-  $('tabs').hidden = !report.premiumBonds;
+  $('tabs').hidden = !report.premiumBonds && !report.returns;
+  $('tab-returns').hidden = !report.returns;
+  $('tab-bonds').hidden = !report.premiumBonds;
   $('panel-worth').hidden = tab !== 'worth';
+  $('panel-returns').hidden = tab !== 'returns';
   $('panel-bonds').hidden = tab !== 'bonds';
+  if (tab === 'returns') {
+    renderReturns(report.returns, view, {
+      $, el, svg, money, signedMoney, pct, monthLabel, setDelta, niceStep, placeTip, colour, setView,
+    });
+    return;
+  }
   if (tab === 'bonds') {
     renderBonds(report.premiumBonds, view, { $, el, svg, money, signedMoney, monthLabel, setDelta, niceStep, placeTip });
     return;
@@ -634,12 +645,14 @@ async function load(force = false) {
   }
 }
 
+function setView(key, value) {
+  view[key] = value;
+  store(key, value);
+  if (report) renderView();
+}
+
 for (const b of document.querySelectorAll('[data-set]')) {
-  b.addEventListener('click', () => {
-    view[b.dataset.set] = b.dataset.value;
-    store(b.dataset.set, b.dataset.value);
-    if (report) renderView();
-  });
+  b.addEventListener('click', () => setView(b.dataset.set, b.dataset.value));
 }
 for (const key of ['events', 'milestones']) {
   $(`show-${key}`).addEventListener('change', (e) => {

@@ -120,6 +120,27 @@ An optional `premiumBonds` block adds a **Premium Bonds** tab, which compares th
 
 Deposits enter the draw after a whole calendar month and reinvested prizes enter the next one, as NS&I's rules say. Prize rates are in [`docker/networth/data/premium-bond-rates.json`](docker/networth/data/premium-bond-rates.json), from [NS&I's rate history](https://www.nsandi.com/historical-interest-rates). When NS&I changes the rate, add a line and rebuild.
 
+An optional `returns` block adds a **Returns** tab, which splits each investment's value into money put in and returns, by account, category and year:
+- `categories`: the categories that count as investments.
+- `merge`: accounts that are really one, as `{ "Name to show": ["Account", "Account (old)"] }`.
+- `payrollPayees` and `taxReliefPayees`: payees whose contributions are shown separately from your own.
+- `transferPayees`: for moves between investments that aren't linked transfers in Actual, the payee mapped to the account the money went to. A payee named after another investment account is already treated as a move.
+- `poundsOnly`: accounts to show without percentages, such as vested shares sold soon after they arrive.
+- `estimatedUntil`: for accounts whose early values were worked back from later ones, the last estimated month. Those years are marked "est.".
+- `notes`: text to show under the account table, by account.
+- `property`: the `home` and `mortgage` accounts and the mortgage's `interestPayees`. Shown separately from the investment totals.
+- `cash`: the `interestPayees` and `prizePayees` to total for every other account. Also shown separately.
+
+Each transaction is sorted by the first of these that applies:
+1. The payee `Starting Balance` is the starting value, never new money.
+2. A transfer is a move if the other account is an investment. Otherwise it's money in or out, whatever its tag, because Actual copies a transfer's notes to both sides. Shares from an account in a `"counted": false` category are shown as vested.
+3. Tags in the notes: `#contribution` (with `#bonus` for bonuses), `#returns`, and `#charge` for charges, which are negative returns.
+4. The payees `Investment Returns`, `Interest` and `Revaluation` are returns. `Tax` is share tax, which is neither a return nor a contribution.
+
+Anything else is listed at the top of the tab to be tagged. Moves between two investments cancel out in their category or the total; if the amounts differ, the difference is a return.
+
+A year's percentage is its returns ÷ the average balance, weighted by how long each payment was there (Modified Dietz over the whole year, not chained by month, because one valuation just after a big withdrawal can distort a chained figure). It's left out when it would mislead: under 3 months held, an average balance under 40% of the year's peak, or no valuations. Figures stop at the last month end with a valuation, so they can differ slightly from the Net worth tab.
+
 **3. Deploy**
 
 ```sh

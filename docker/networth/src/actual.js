@@ -2,6 +2,7 @@
 // The API keeps a local copy of the budget in DATA_DIR and syncs it with the
 // server; nothing here ever writes to the budget.
 import api from '@actual-app/api';
+import { slimTransaction } from './transactions.js';
 
 let ready = null;
 
@@ -30,16 +31,17 @@ export async function loadAccounts(env, today) {
   }
 
   const accounts = await api.getAccounts();
-  const payees = new Map((await api.getPayees()).map((p) => [p.id, p.name]));
+  const payees = new Map((await api.getPayees()).map((p) => [p.id, p]));
   const result = [];
   for (const account of accounts) {
     // getTransactions returns split parents with their children nested, so
     // summing the top-level amounts gives the true balance.
     const transactions = await api.getTransactions(account.id, '1900-01-01', today);
     result.push({
+      id: account.id,
       name: account.name,
       closed: account.closed,
-      transactions: transactions.map((t) => ({ date: t.date, amount: t.amount, payee: payees.get(t.payee) ?? '' })),
+      transactions: transactions.map((t) => slimTransaction(t, payees)),
     });
   }
   return result;

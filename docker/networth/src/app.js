@@ -4,12 +4,14 @@ import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 import { buildReport } from './networth.js';
 import { buildPremiumBonds } from './premiumBonds.js';
+import { buildReturns } from './returns.js';
 
 const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/bonds.js': ['bonds.js', 'text/javascript; charset=utf-8'],
+  '/returns.js': ['returns.js', 'text/javascript; charset=utf-8'],
 };
 
 /** Local date as YYYY-MM-DD (honours the container's TZ). */
@@ -38,6 +40,7 @@ export function createApp({ loadAccounts, loadConfig, bondRates = [], cacheMinut
         const report = {
           ...buildReport(accounts, config, today),
           premiumBonds: config.premiumBonds ? buildPremiumBonds(accounts, config.premiumBonds, bondRates, today) : null,
+          returns: config.returns ? buildReturns(accounts, config, today) : null,
           updatedAt: now().toISOString(),
         };
         cached = { at: now(), report };

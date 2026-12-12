@@ -5,8 +5,8 @@
     { "name": "Property", "accounts": ["Home", "Mortgage"] },
     { "name": "Pension", "accounts": ["Workplace pension", "SIPP"], "fire": true },
     { "name": "S&S ISA", "accounts": ["Stocks and shares ISA"], "fire": true },
-    { "name": "Cash ISA", "accounts": ["Cash ISA"], "fire": true },
-    { "name": "General investment", "accounts": ["GIA", "Crypto"], "fire": true },
+    { "name": "Cash ISA", "accounts": ["Cash ISA", "Cash ISA (old)"], "fire": true },
+    { "name": "General investment", "accounts": ["GIA", "Crypto", "Vested shares"], "fire": true },
     { "name": "Cash", "accounts": ["Current account", "Savings", "Credit card"], "fire": true },
     { "name": "Assets", "accounts": ["Car"] },
     { "name": "Unvested", "accounts": ["Unvested shares"], "counted": false }
@@ -21,5 +21,17 @@
     "prizePayees": ["NS&I Winnings"],
     "from": "2024-01",
     "receivedDates": { "2024-05-31": "2024-06-03" }
+  },
+  "returns": {
+    "categories": ["Pension", "S&S ISA", "Cash ISA", "General investment"],
+    "merge": { "Cash ISA": ["Cash ISA", "Cash ISA (old)"] },
+    "payrollPayees": ["My employer"],
+    "taxReliefPayees": ["HMRC"],
+    "transferPayees": { "Partial Surrender": "SIPP" },
+    "poundsOnly": ["Vested shares"],
+    "estimatedUntil": { "GIA": "2022-06" },
+    "notes": { "GIA": "Shown under the account table." },
+    "property": { "home": "Home", "mortgage": "Mortgage", "interestPayees": ["Mortgage interest"] },
+    "cash": { "interestPayees": ["Interest"], "prizePayees": ["NS&I Winnings"] }
   }
 }
