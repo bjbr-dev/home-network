@@ -42,7 +42,7 @@ function svg(tag, attrs = {}) {
 // Colour follows the category's position in the config, never its rank, so
 // filters never repaint anything. "Other" is always grey.
 function colourVar(category) {
-  if (category === 'Other') return '--other';
+  if (category === 'Other' || report.uncounted.includes(category)) return '--other';
   const i = report.categoryOrder.indexOf(category);
   return SLOTS[i % SLOTS.length];
 }
@@ -51,6 +51,17 @@ const colour = (category) => `var(${colourVar(category)})`;
 function setDelta(node, value, text) {
   node.textContent = text;
   node.className = `delta ${value > 0 ? 'up' : value < 0 ? 'down' : ''}`;
+}
+
+/** Categories shown but left out of every total, e.g. unvested shares. */
+function shownUncounted() {
+  return view.scope === 'all' ? report.uncounted : [];
+}
+
+function uncountedLegendItem(category) {
+  const li = el('li');
+  li.append(el('span', { class: 'dash' }), document.createTextNode(`${category} (not counted)`));
+  return li;
 }
 
 function legendItem(category) {
@@ -75,7 +86,7 @@ function scopedRows() {
   const cats = scopedCategories();
   const all = report.rows.map((r) => {
     const total = cats.reduce((s, c) => s + r.byCategory[c], 0);
-    return { month: r.month, byCategory: r.byCategory, total };
+    return { month: r.month, byCategory: r.byCategory, uncounted: r.uncounted, total };
   });
   all.forEach((row, i) => {
     const prev = all[i - 1];
@@ -209,7 +220,9 @@ function renderChart() {
   const width = Math.max(320, chart.parentElement.clientWidth);
   const percent = view.mode === 'percent';
   $('chart-title').textContent = `${view.scope === 'fire' ? report.fireLabel.replace(/ number$/i, '') + ' categories' : 'By category'}, ${percent ? 'share of total' : 'month end'}`;
-  $('legend').replaceChildren(...cats.map(legendItem));
+  // A share of the total means nothing for something outside the total.
+  const uncounted = percent ? [] : shownUncounted();
+  $('legend').replaceChildren(...cats.map(legendItem), ...uncounted.map(uncountedLegendItem));
 
   chart.replaceChildren();
   const m = { top: 12, right: 8, bottom: 28, left: 64 };
@@ -245,9 +258,12 @@ function renderChart() {
       else if (v < 0) { segs.push({ c, from: down, to: down + v }); down += v; }
       else segs.push({ c, from: up, to: up });
     }
-    return { row: r, segs, up, down };
+    // Uncounted categories sit on top of the stack, as dashed lines.
+    let above = up;
+    const dashed = uncounted.map((c) => ({ value: r.uncounted[c], top: (above += Math.max(0, r.uncounted[c])) }));
+    return { row: r, segs, up, down, dashed, above };
   });
-  const maxV = Math.max(0, ...stacks.map((s) => s.up));
+  const maxV = Math.max(0, ...stacks.map((s) => s.above));
   const minV = Math.min(0, ...stacks.map((s) => s.down));
   const step = percent ? 0.25 : niceStep((maxV - minV) || 1, 5);
   // The small epsilon stops 1.0000000002 (float rounding) adding an empty tick.
@@ -295,6 +311,7 @@ function renderChart() {
     chart.append(refs);
   }
   chart.append(marks);
+  uncounted.forEach((c, ci) => chart.append(drawDashed(stacks, ci, xCenter, y)));
 
   // Crosshair + one hit target per month, the full slot wide.
   const cross = svg('line', { y1: m.top, y2: m.top + plotH, stroke: 'var(--ink-2)', 'stroke-width': 1, visibility: 'hidden' });
@@ -381,6 +398,27 @@ function drawLines(group, stacks, cats, xCenter, y) {
   });
 }
 
+/** Dashed line for one uncounted category, only where it holds something. */
+function drawDashed(stacks, ci, xCenter, y) {
+  const group = svg('g');
+  let run = [];
+  const flush = () => {
+    if (run.length > 1) {
+      group.append(svg('polyline', {
+        points: run.join(' '), fill: 'none', stroke: 'var(--other)', 'stroke-width': 2,
+        'stroke-dasharray': '5 4', 'stroke-linejoin': 'round',
+      }));
+    }
+    run = [];
+  };
+  stacks.forEach((s, i) => {
+    if (s.dashed[ci].value !== 0) run.push(`${xCenter(i)},${y(s.dashed[ci].top)}`);
+    else flush();
+  });
+  flush();
+  return group;
+}
+
 function showTip(row, cats, notes, x, m) {
   const tip = $('tip');
   tip.replaceChildren(el('div', { class: 'tip-title' }, monthLabel(row.month, 'long')));
@@ -398,6 +436,12 @@ function showTip(row, cats, notes, x, m) {
   total.append(el('span'), el('span', {}, view.scope === 'fire' ? report.fireLabel : 'Total'), el('strong', {}, money(row.total)));
   tip.append(total);
   if (row.change !== null) tip.append(el('div', { class: 'muted' }, `${signedMoney(row.change)} on the month`));
+  for (const c of shownUncounted()) {
+    if (row.uncounted[c] === 0) continue;
+    const r = el('div', { class: 'tip-row muted' });
+    r.append(el('span', { class: 'dash' }), el('span', {}, `${c} (not counted)`), el('span', {}, money(row.uncounted[c])));
+    tip.append(r);
+  }
   for (const n of notes) tip.append(el('div', { class: 'tip-event' }, n.kind === 'milestone' ? `Passed ${n.label}` : n.label));
 
   const chart = $('chart');
@@ -437,6 +481,10 @@ function renderTable() {
     { key: 'total', label: totalLabel, value: (r) => r.total, cell: (r) => el('td', { class: 'total' }, money(r.total)) },
     { key: 'change', label: 'Change', value: (r) => r.change, cell: (r) => stackedCell(r.change, r.changePct) },
     { key: 'annual', label: 'Annual change', value: (r) => r.annualChange, cell: (r) => stackedCell(r.annualChange, r.annualChangePct) },
+    ...shownUncounted().map((c) => ({
+      key: `uncounted:${c}`, label: c, value: (r) => r.uncounted[c],
+      cell: (r) => el('td', { class: 'muted' }, r.uncounted[c] === 0 ? '' : money(r.uncounted[c])),
+    })),
     { key: 'events', label: 'Events', left: true, cell: (r) => el('td', { class: 'event' }, eventsFor(r).join(' · ')) },
   ];
   // A category that's gone from view falls back to the default sort.
@@ -496,14 +544,15 @@ function renderTable() {
 function renderAccounts() {
   const wrap = $('accounts');
   wrap.replaceChildren();
-  for (const c of scopedCategories()) {
+  for (const c of [...scopedCategories(), ...shownUncounted()]) {
     const accounts = report.accounts.filter((a) => a.category === c && (a.balance !== 0 || !a.closed));
     if (accounts.length === 0) continue;
     const box = el('div');
     const h = el('h3');
     const key = el('span', { class: 'key' });
     key.style.background = colour(c);
-    h.append(key, document.createTextNode(c));
+    if (report.uncounted.includes(c)) h.append(el('span', { class: 'dash' }), document.createTextNode(`${c} (not counted)`));
+    else h.append(key, document.createTextNode(c));
     const t = el('table');
     for (const a of accounts.sort((x, y) => y.balance - x.balance)) {
       const tr = el('tr');

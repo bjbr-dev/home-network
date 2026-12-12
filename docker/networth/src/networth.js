@@ -120,12 +120,17 @@ export function findMilestones(rows, stepPounds, value = (r) => r.total) {
  * Build the full report.
  *
  * accounts: [{ name, closed, transactions: [{ date, amount }] }]
- * config:   { categories: [{ name, accounts, fire? }], exclude?, fireLabel? }
+ * config:   { categories: [{ name, accounts, fire?, counted? }], exclude?, fireLabel? }
  * today:    "YYYY-MM-DD"
+ *
+ * Categories with `counted: false` (e.g. unvested shares) are reported
+ * separately in `uncounted`, and never reach a total, change or milestone.
  */
 export function buildReport(accounts, config, today) {
   const { byAccount } = categorise(accounts.map((a) => a.name), config);
   const included = accounts.filter((a) => byAccount.get(a.name) !== null);
+  const counted = config.categories.filter((c) => c.counted !== false);
+  const uncountedNames = config.categories.filter((c) => c.counted === false).map((c) => c.name);
 
   // Start at the first month any included account has a transaction.
   const dates = included.flatMap((a) => a.transactions.map((t) => t.date)).filter((d) => d <= today);
@@ -133,7 +138,8 @@ export function buildReport(accounts, config, today) {
     return {
       months: [],
       categories: [],
-      categoryOrder: config.categories.map((c) => c.name),
+      uncounted: [],
+      categoryOrder: counted.map((c) => c.name),
       fireCategories: [],
       events: [],
       milestones: { all: [], fire: [] },
@@ -159,16 +165,17 @@ export function buildReport(accounts, config, today) {
     .map((a) => a.name);
   const live = accountRows.filter((a) => a.category !== OTHER || unmapped.includes(a.name));
 
-  const categoryNames = config.categories.map((c) => c.name);
+  const categoryNames = counted.map((c) => c.name);
   if (unmapped.length > 0) categoryNames.push(OTHER);
-  const fireCategories = new Set(config.categories.filter((c) => c.fire).map((c) => c.name));
+  const fireCategories = new Set(counted.filter((c) => c.fire).map((c) => c.name));
 
   const rows = months.map((month, i) => {
     const byCategory = Object.fromEntries(categoryNames.map((c) => [c, 0]));
-    for (const a of live) byCategory[a.category] += a.balances[i];
+    const uncounted = Object.fromEntries(uncountedNames.map((c) => [c, 0]));
+    for (const a of live) (a.category in uncounted ? uncounted : byCategory)[a.category] += a.balances[i];
     const total = Object.values(byCategory).reduce((s, v) => s + v, 0);
     const fire = [...fireCategories].reduce((s, c) => s + (byCategory[c] ?? 0), 0);
-    return { month, byCategory, total, fire };
+    return { month, byCategory, uncounted, total, fire };
   });
 
   // Changes, mirroring the spreadsheet's Monthly Change / Annual Change columns.
@@ -195,9 +202,10 @@ export function buildReport(accounts, config, today) {
     fireCategories: categories.filter((c) => fireCategories.has(c)),
     months,
     categories,
+    uncounted: uncountedNames.filter((c) => rows.some((r) => r.uncounted[c] !== 0)),
     // Full configured order, including empty categories, so colours stay
     // pinned to a category even when others drop out.
-    categoryOrder: config.categories.map((c) => c.name),
+    categoryOrder: counted.map((c) => c.name),
     rows,
     accounts: live.map(({ name, category, closed, balances }) => ({
       name,

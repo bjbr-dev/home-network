@@ -8,7 +8,8 @@
     { "name": "Cash ISA", "accounts": ["Cash ISA"], "fire": true },
     { "name": "General investment", "accounts": ["GIA", "Crypto"], "fire": true },
     { "name": "Cash", "accounts": ["Current account", "Savings", "Credit card"], "fire": true },
-    { "name": "Assets", "accounts": ["Car"] }
+    { "name": "Assets", "accounts": ["Car"] },
+    { "name": "Unvested", "accounts": ["Unvested shares"], "counted": false }
   ],
   "exclude": ["Joint holiday pot"],
   "events": [

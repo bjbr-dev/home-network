@@ -95,6 +95,29 @@ test('buildReport puts unmapped accounts with money in Other', () => {
   assert.equal(r.rows[0].byCategory[OTHER], 250);
 });
 
+test('buildReport keeps uncounted categories out of every total', () => {
+  const accounts = [
+    { name: 'Bank', transactions: [{ date: '2025-01-01', amount: 90_000_00 }, { date: '2025-02-01', amount: 100 }] },
+    { name: 'RSUs', transactions: [{ date: '2025-01-01', amount: 50_000_00 }, { date: '2025-02-01', amount: 7_00 }] },
+  ];
+  const unvested = { name: 'Unvested', accounts: ['RSUs'], counted: false, fire: true };
+  // Listed first, to check it doesn't take another category's colour slot.
+  const withUnvested = { ...config, categories: [unvested, ...config.categories] };
+  const r = buildReport(accounts, withUnvested, '2025-02-28');
+  const without = buildReport(accounts.slice(0, 1), config, '2025-02-28');
+
+  assert.deepEqual(r.uncounted, ['Unvested']);
+  assert.deepEqual(r.rows.map((row) => row.uncounted.Unvested), [50_000_00, 50_007_00]);
+  assert.deepEqual(r.accounts.find((a) => a.name === 'RSUs').category, 'Unvested');
+  assert.deepEqual(r.unmapped, []);
+
+  const strip = ({ uncounted, ...row }) => row;
+  assert.deepEqual(r.rows.map(strip), without.rows.map(strip));
+  for (const key of ['categories', 'categoryOrder', 'fireCategories', 'milestones']) {
+    assert.deepEqual(r[key], without[key]);
+  }
+});
+
 test('buildReport copes with no data', () => {
   const r = buildReport([{ name: 'Bank', transactions: [] }], config, '2025-01-31');
   assert.deepEqual(r.rows, []);
