@@ -27,7 +27,7 @@ const FLOW_COLUMNS = [
 const MONEY_IN = ['own', 'payroll', 'bonus', 'taxRelief', 'vest', 'tax', 'unknown'];
 
 const moneyIn = (s) => MONEY_IN.reduce((t, k) => t + s[k], 0);
-const longDate = (date) =>
+export const longDate = (date) =>
   new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
 export function renderReturns(data, view, h) {
@@ -102,7 +102,7 @@ function renderSummary(data, s, h) {
   $('returns-charges-sub').textContent = s.charges ? 'Already taken off the returns' : 'None recorded';
 }
 
-function legendItem(text, colour, { el }) {
+export function legendItem(text, colour, { el }) {
   const li = el('li');
   const key = el('span', { class: 'key' });
   key.style.background = colour;
@@ -112,10 +112,13 @@ function legendItem(text, colour, { el }) {
 
 /* ---------- Charts ---------- */
 
-/** Axes shared by both charts. The scale covers zero and goes below it if needed. */
-function frame(count, values, h) {
+/**
+ * Axes shared by this tab's charts and the Income tab's, drawn in the
+ * `${name}-chart` svg. The scale covers zero and goes below it if needed.
+ */
+export function frame(count, values, h, name = 'returns') {
   const { $, svg, money } = h;
-  const chart = $('returns-chart');
+  const chart = $(`${name}-chart`);
   const width = Math.max(320, chart.parentElement.clientWidth);
   const height = 320;
   const m = { top: 12, right: 8, bottom: 28, left: 72 };
@@ -145,13 +148,30 @@ function frame(count, values, h) {
     t.textContent = text;
     chart.append(t);
   };
-  return { chart, m, plotH, slot, x, y, xLabel };
+  return { chart, tip: $(`${name}-tip`), m, plotH, slot, x, y, xLabel };
+}
+
+/** A label each January, or fewer when there isn't room for every year. */
+export function labelMonths(f, rows) {
+  const every = Math.ceil(44 / (f.slot * 12));
+  rows.forEach((r, i) => {
+    if (r.month.endsWith('-01') && Number(r.month.slice(0, 4)) % every === 0) f.xLabel(i, r.month.slice(0, 4));
+  });
+}
+
+/** On a narrow screen, "25/26" and only as many as fit, always with the latest. */
+export function labelYears(f, rows) {
+  const full = f.slot >= 52;
+  const every = full ? 1 : Math.ceil(38 / f.slot);
+  rows.forEach((r, i) => {
+    if ((rows.length - 1 - i) % every === 0) f.xLabel(i, full ? r.year : r.year.slice(2));
+  });
 }
 
 /** A hover target per slot. enter(i) returns the tooltip's contents. */
-function addHover(f, count, h, enter, leave) {
-  const { $, svg } = h;
-  const tip = $('returns-tip');
+export function addHover(f, count, h, enter, leave) {
+  const { svg } = h;
+  const { tip } = f;
   tip.style.display = 'none';
   const hits = svg('g');
   for (let i = 0; i < count; i += 1) {
@@ -169,7 +189,7 @@ function addHover(f, count, h, enter, leave) {
   f.chart.append(hits);
 }
 
-function tipRow(name, text, colour, { el }) {
+export function tipRow(name, text, colour, { el }) {
   const row = el('div', { class: 'tip-row' });
   const key = el('span', { class: 'line' });
   if (colour) key.style.background = colour;
@@ -181,11 +201,7 @@ function renderRunning(scope, colour, h) {
   const { el, svg, money, signedMoney, monthLabel } = h;
   const rows = scope.series.slice(Math.max(0, scope.series.findIndex((r) => r.value !== 0)));
   const f = frame(rows.length, rows.flatMap((r) => [r.value, r.putIn]), h);
-  // On a narrow screen there isn't room for every year.
-  const every = Math.ceil(44 / (f.slot * 12));
-  rows.forEach((r, i) => {
-    if (r.month.endsWith('-01') && Number(r.month.slice(0, 4)) % every === 0) f.xLabel(i, r.month.slice(0, 4));
-  });
+  labelMonths(f, rows);
   const line = (key, stroke) => svg('polyline', {
     points: rows.map((r, i) => `${f.x(i)},${f.y(r[key])}`).join(' '),
     fill: 'none', stroke, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round',
@@ -225,11 +241,8 @@ function renderYears(scope, colour, h) {
       fill, 'data-i': i,
     }));
   };
-  // On a narrow screen, "25/26" and only as many as fit, always with the latest.
-  const full = f.slot >= 52;
-  const every = full ? 1 : Math.ceil(38 / f.slot);
+  labelYears(f, rows);
   rows.forEach((r, i) => {
-    if ((rows.length - 1 - i) % every === 0) f.xLabel(i, full ? r.year : r.year.slice(2));
     bar(f.x(i) - barW - 1, r.putIn, 'var(--other)', i);
     bar(f.x(i) + 1, r.returns, colour, i);
   });
@@ -250,7 +263,7 @@ function renderYears(scope, colour, h) {
 
 /* ---------- Tables ---------- */
 
-function headRow(titles, { el }) {
+export function headRow(titles, { el }) {
   const thead = el('thead');
   const tr = el('tr');
   for (const t of titles) tr.append(el('th', { scope: 'col' }, t));
@@ -266,7 +279,7 @@ function signedCell(value, h, attrs = {}) {
   td.append(span);
   return td;
 }
-const plainCell = (value, { el, money }, attrs = {}) => el('td', attrs, value === 0 ? '—' : money(value));
+export const plainCell = (value, { el, money }, attrs = {}) => el('td', attrs, value === 0 ? '—' : money(value));
 
 // Years are tax years, like "2025/26".
 const yearName = (y) => `${y.year}${y.estimated ? ' (est.)' : ''}`;

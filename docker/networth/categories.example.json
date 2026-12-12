@@ -35,5 +35,19 @@
     "notes": { "GIA": "Shown under the account table." },
     "property": { "home": "Home", "mortgage": "Mortgage", "interestPayees": ["Mortgage interest"] },
     "cash": { "interestPayees": ["Interest"], "prizePayees": ["NS&I Winnings"] }
+  },
+  "income": {
+    "pay": { "My employer": ["EMPLOYER LTD"], "Old job": ["OLD JOB LTD"] },
+    "payMinimum": 300,
+    "payUntil": { "Old job": "2023-08-31" },
+    "sideWork": { "Freelance": ["A CLIENT LTD"] },
+    "dividends": { "Example plc": ["EXAMPLE PLC"] },
+    "gains": { "Startup": ["STARTUP LTD"] },
+    "shares": { "vested": "Vested shares", "unvested": "Unvested shares", "name": "Company shares" },
+    "interestCategories": ["Cash ISA"],
+    "gainsCategories": ["General investment"],
+    "labels": { "GIA": "Trading account" },
+    "categories": ["Income"],
+    "ignorePayees": ["HMRC"]
   }
 }

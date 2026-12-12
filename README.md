@@ -143,6 +143,19 @@ Anything else is listed at the top of the tab to be tagged. Moves between two in
 
 Years are tax years, 6 April to 5 April. Money in and out is split exactly, but values are entered at month end, so growth from 1 to 5 April counts in the next year. A year's percentage is its returns ÷ the average balance, weighted by how long each payment was there (Modified Dietz over the whole year, not chained by month, because one valuation just after a big withdrawal can distort a chained figure). It's left out when it would mislead: under 3 months held, an average balance under 40% of the year's peak, or less than half of the money in accounts valued that year. The return per year since the start is an XIRR, worked out as Excel does, and is left out under a year held. Figures stop at the last month end with a valuation, so they can differ slightly from the Net worth tab.
 
+An optional `income` block adds an **Income** tab: earned income before tax, by type, source and tax year. It needs the `returns` block too, as it reads investments the same way. Gifts, refunds, tax relief and growth that hasn't been sold aren't income. Names map to lists of payees, as `{ "Name to show": ["PAYEE"] }`:
+- `pay`: employers. Put the payslip's gross pay in the salary payment's note in Actual, like `#gross3000.00`, and the rest is counted as tax. Without it, the payment counts after tax. Once a job has one note, later payments without it are listed at the top of the tab.
+- `payMinimum`: smaller payments from an employer, in pounds, are treated as expenses.
+- `payUntil`: the last day of a job. Later payments from that payee count as side work if it's listed there too.
+- `sideWork`, `dividends` and `gains`: other payees. A dividend must also be in one of `categories`, as the same company may send you bills.
+- `shares`: the `vested` and `unvested` accounts for company shares. Shares count when sold, as the cash received plus the tax withheld (payee `Tax`). If they were taxed on vesting and kept, tag the transfer between the two accounts `#contribution`: they count then, and any change by the time they're sold is a gain.
+- `interestCategories`: investment categories whose growth is interest, such as cash ISAs. Interest and prizes elsewhere come from `cash` in the `returns` block.
+- `gainsCategories`: investment categories where taking money out makes a gain or loss. The cost is shared out in proportion to the value at the last month end, so it's close to the provider's figure rather than exact.
+- `labels`: other names to show for sources.
+- `categories`: Actual's income categories. Anything in them from an unknown payee is listed at the top of the tab, not counted, unless it's in `ignorePayees`.
+
+Pension payments through work come from the `payrollPayees` in the `returns` block. They're added to pay, so the note should be the gross pay after any salary sacrifice.
+
 **3. Deploy**
 
 ```sh

@@ -23,7 +23,7 @@ const MIN_RATE_DAYS = 365;
 // Rates to look between: losing nearly everything, up to 100 times a year.
 const RATE_STEPS = [-0.99, -0.9, -0.75, -0.5, -0.25, -0.1, 0, 0.1, 0.25, 0.5, 1, 2, 5, 10, 100];
 
-const norm = (s) => (s ?? '').trim().toLowerCase();
+export const norm = (s) => (s ?? '').trim().toLowerCase();
 const dayNumber = (date) => Date.parse(date) / 86_400_000;
 const sum = (items) => items.reduce((s, x) => s + x.amount, 0);
 
@@ -33,15 +33,15 @@ function monthEnd(month) {
 }
 
 /** The tax year starting on 6 April of `y`: { year: "2025/26", start, end }. */
-function taxYear(y) {
+export function taxYear(y) {
   return { year: `${y}/${String((y + 1) % 100).padStart(2, '0')}`, start: `${y}-04-06`, end: `${y + 1}-04-05` };
 }
 /** The calendar year that a date's tax year started in. */
-const taxYearStart = (date) => Number(date.slice(0, 4)) - (date.slice(5) < '04-06' ? 1 : 0);
-const within = (date, { start, end }) => date >= start && date <= end;
+export const taxYearStart = (date) => Number(date.slice(0, 4)) - (date.slice(5) < '04-06' ? 1 : 0);
+export const within = (date, { start, end }) => date >= start && date <= end;
 
 /** Splits as their parts, and nothing after `until`. */
-const flatten = (transactions, until) =>
+export const flatten = (transactions, until) =>
   transactions.filter((t) => t.date <= until).flatMap((t) => t.parts ?? [t]);
 
 /**
@@ -335,14 +335,10 @@ function buildProperty(accounts, config, asOf) {
 }
 
 /**
- * accounts:   [{ id, name, closed, transactions }], from slimTransaction
- * fullConfig: the whole of categories.json; its `returns` block says what to
- *             include and how to read it (see the README)
- * today:      "YYYY-MM-DD"
- *
- * Returns null when none of the categories holds anything.
+ * Every transaction in the investments, up to `today`, with what it is. Shared
+ * with the Income tab, so both read a transaction the same way.
  */
-export function buildReturns(accounts, fullConfig, today) {
+export function sortTransactions(accounts, fullConfig, today) {
   const config = fullConfig.returns;
   const excluded = new Set((fullConfig.exclude ?? []).map(norm));
   const included = accounts.filter((a) => !excluded.has(norm(a.name)));
@@ -373,6 +369,20 @@ export function buildReturns(accounts, fullConfig, today) {
 
   const all = holdings.flatMap((holding) => holding.accounts.flatMap((a) =>
     flatten(a.transactions, today).map((t) => ({ ...t, holding, ...classify(t, holding, ctx) }))));
+  return { included, holdings, byAccountId, all };
+}
+
+/**
+ * accounts:   [{ id, name, closed, transactions }], from slimTransaction
+ * fullConfig: the whole of categories.json; its `returns` block says what to
+ *             include and how to read it (see the README)
+ * today:      "YYYY-MM-DD"
+ *
+ * Returns null when none of the categories holds anything.
+ */
+export function buildReturns(accounts, fullConfig, today) {
+  const config = fullConfig.returns;
+  const { included, holdings, byAccountId, all } = sortTransactions(accounts, fullConfig, today);
   if (all.length === 0) return null;
 
   const asOf = lastValuation(all, today);

@@ -1,6 +1,7 @@
 // Renders the net worth report from /api/networth. No dependencies.
 import { renderBonds } from './bonds.js';
 import { renderReturns } from './returns.js';
+import { renderIncome } from './income.js';
 
 const SLOTS = ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6', '--s7', '--s8'];
 const DARK_LABEL_SLOTS = new Set(['--s4']); // yellow fill takes near-black text
@@ -17,7 +18,7 @@ const monthLabel = (m, style = 'short') =>
   new Date(`${m}-01T00:00:00`).toLocaleDateString('en-GB', { month: style, year: 'numeric' });
 
 // View settings, remembered per browser.
-const DEFAULTS = { range: '36', scope: 'all', mode: 'value', chart: 'bars', events: 'on', milestones: 'off', tab: 'worth', bonds: 'draws', returns: 'running', returnsScope: 'All investments' };
+const DEFAULTS = { range: '36', scope: 'all', mode: 'value', chart: 'bars', events: 'on', milestones: 'off', tab: 'worth', bonds: 'draws', returns: 'running', returnsScope: 'All investments', income: 'yearly' };
 const view = Object.fromEntries(Object.entries(DEFAULTS).map(([k, v]) => [k, stored(k) ?? v]));
 
 let report = null;
@@ -570,9 +571,10 @@ function renderAccounts() {
   }
 }
 
-/** The tab in view. Returns and Premium Bonds only exist when the config sets them up. */
+/** The tab in view. The others only exist when the config sets them up. */
 function currentTab() {
   if (view.tab === 'returns' && report?.returns) return 'returns';
+  if (view.tab === 'income' && report?.income) return 'income';
   return view.tab === 'bonds' && report?.premiumBonds ? 'bonds' : 'worth';
 }
 
@@ -588,16 +590,22 @@ function renderView() {
   syncControls();
   // Charts measure their width, so show the panel before drawing in it.
   const tab = currentTab();
-  $('tabs').hidden = !report.premiumBonds && !report.returns;
+  $('tabs').hidden = !report.premiumBonds && !report.returns && !report.income;
   $('tab-returns').hidden = !report.returns;
+  $('tab-income').hidden = !report.income;
   $('tab-bonds').hidden = !report.premiumBonds;
   $('panel-worth').hidden = tab !== 'worth';
   $('panel-returns').hidden = tab !== 'returns';
+  $('panel-income').hidden = tab !== 'income';
   $('panel-bonds').hidden = tab !== 'bonds';
   if (tab === 'returns') {
     renderReturns(report.returns, view, {
       $, el, svg, money, signedMoney, pct, monthLabel, setDelta, niceStep, placeTip, colour, setView,
     });
+    return;
+  }
+  if (tab === 'income') {
+    renderIncome(report.income, view, { $, el, svg, money, pct, monthLabel, niceStep, placeTip });
     return;
   }
   if (tab === 'bonds') {

@@ -116,7 +116,7 @@
   .key.inline { display: inline-block; margin-right: 8px; }
   .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 16px; align-items: start; }
   .pair .card { min-width: 0; }
-  #returns-unknown ul { margin: 8px 0 0; padding-left: 20px; }
+  :is(#returns-unknown, #income-missing, #income-unknown) ul { margin: 8px 0 0; padding-left: 20px; }
   .accounts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
   .accounts h3 { font-size: 13px; margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
   .accounts table td { border: none; padding: 2px 0; }
@@ -148,9 +148,10 @@
   </div>
 
   <div id="content" hidden>
-    <div id="tabs" class="seg" role="group" aria-label="View" hidden>
+    <div id="tabs" class="seg wrap" role="group" aria-label="View" hidden>
       <button type="button" data-set="tab" data-value="worth">Net worth</button>
       <button type="button" data-set="tab" data-value="returns" id="tab-returns">Returns</button>
+      <button type="button" data-set="tab" data-value="income" id="tab-income">Income</button>
       <button type="button" data-set="tab" data-value="bonds" id="tab-bonds">Premium Bonds</button>
     </div>
 
@@ -314,6 +315,65 @@
           <p class="muted">Not part of the investment totals.</p>
         </section>
       </div>
+    </div>
+
+    <div id="panel-income" hidden>
+      <div id="income-missing" class="card warn" hidden></div>
+      <div id="income-unknown" class="card warn" hidden></div>
+
+      <section class="card" aria-label="Income summary">
+        <div class="hero">
+          <div>
+            <div class="stat-label" id="income-year-label"></div>
+            <div class="hero-value" id="income-year"></div>
+            <div class="delta" id="income-year-sub"></div>
+          </div>
+          <div>
+            <div class="stat-label">Tax taken</div>
+            <div class="stat-value" id="income-tax"></div>
+            <div class="delta muted" id="income-tax-sub"></div>
+          </div>
+          <div>
+            <div class="stat-label" id="income-last-label"></div>
+            <div class="stat-value" id="income-last"></div>
+            <div class="delta muted" id="income-last-sub"></div>
+          </div>
+          <div>
+            <div class="stat-label">All income</div>
+            <div class="stat-value" id="income-all"></div>
+            <div class="delta muted" id="income-all-sub"></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="filters">
+        <div class="seg" role="group" aria-label="Chart">
+          <button type="button" data-set="income" data-value="yearly">Each tax year</button>
+          <button type="button" data-set="income" data-value="monthly">Each month</button>
+        </div>
+      </div>
+
+      <section class="card">
+        <h2 id="income-title"></h2>
+        <ul class="legend" id="income-legend"></ul>
+        <div class="chart-wrap">
+          <svg id="income-chart" role="img" aria-label="Income by type"></svg>
+          <div class="tip" id="income-tip"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>By tax year</h2>
+        <div class="table-scroll"><table id="income-years"></table></div>
+        <p class="muted" id="income-net-note">* Some pay that year is after tax, because its gross pay isn't recorded.</p>
+        <p class="muted">Tax taken is income tax, National Insurance and other payslip deductions, plus tax withheld on shares. Pension payments are extra to pay: they include your employer's share and anything given up from your salary.</p>
+      </section>
+
+      <section class="card">
+        <h2>By source</h2>
+        <div class="table-scroll"><table id="income-sources"></table></div>
+        <p class="muted">Shares count when sold, as that's when they're taxed. Capital gains count only when money is taken out, worked out from month-end values, so they can differ a little from the provider's figures. Gifts, refunds, tax relief and growth that hasn't been sold aren't counted.</p>
+      </section>
     </div>
 
     <div id="panel-bonds" hidden>
