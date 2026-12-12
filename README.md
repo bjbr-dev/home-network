@@ -156,6 +156,11 @@ An optional `income` block adds an **Income** tab: earned income before tax, by 
 
 Pension payments through work come from the `payrollPayees` in the `returns` block. They're added to pay, so the note should be the gross pay after any salary sacrifice.
 
+To add a **Recurring** tab, put `#recurring` in the notes of budget categories in Actual, such as insurance or a phone bill. Nothing is needed in `categories.json`. The category is tagged rather than the payee, so a cost carries on through a change of provider. Each one gets its own chart, on its own scale: a bar per month for regular bills, or per renewal for those paid in three months of the year or fewer.
+- Add `#optional` as well for things you could cancel, to see what they come to.
+- Something paid once a year counts its latest payment. Anything else counts the 12 months up to its latest payment, and fades out over a year once it stops.
+- Tag bills and subscriptions, one per category. Two different costs in one category are added together.
+
 **3. Deploy**
 
 ```sh

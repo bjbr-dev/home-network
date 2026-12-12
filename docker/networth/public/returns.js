@@ -113,20 +113,19 @@ export function legendItem(text, colour, { el }) {
 /* ---------- Charts ---------- */
 
 /**
- * Axes shared by this tab's charts and the Income tab's, drawn in the
+ * Axes shared by this tab's charts and the Income and Recurring tabs', drawn in the
  * `${name}-chart` svg. The scale covers zero and goes below it if needed.
  */
-export function frame(count, values, h, name = 'returns') {
-  const { $, svg, money } = h;
+export function frame(count, values, h, name = 'returns', { height = 320, left = 72, ticks: target = 5, minWidth = 320, format = h.money } = {}) {
+  const { $, svg } = h;
   const chart = $(`${name}-chart`);
-  const width = Math.max(320, chart.parentElement.clientWidth);
-  const height = 320;
-  const m = { top: 12, right: 8, bottom: 28, left: 72 };
+  const width = Math.max(minWidth, chart.parentElement.clientWidth);
+  const m = { top: 12, right: 8, bottom: 28, left };
   const plotH = height - m.top - m.bottom;
   const slot = (width - m.left - m.right) / count;
   const max = Math.max(1, ...values);
   const min = Math.min(0, ...values);
-  const step = h.niceStep(max - min, 5);
+  const step = h.niceStep(max - min, target);
   const top = Math.ceil(max / step - 1e-9) * step;
   const bottom = Math.floor(min / step + 1e-9) * step;
   const y = (v) => m.top + ((top - v) / (top - bottom)) * plotH;
@@ -140,7 +139,7 @@ export function frame(count, values, h, name = 'returns') {
     const zero = Math.abs(v) < step / 2;
     chart.append(svg('line', { x1: m.left, x2: width - m.right, y1: y(v), y2: y(v), stroke: zero ? 'var(--axis)' : 'var(--grid)' }));
     const label = svg('text', { x: m.left - 8, y: y(v) + 4, 'text-anchor': 'end' });
-    label.textContent = money(zero ? 0 : v);
+    label.textContent = format(zero ? 0 : v, step);
     chart.append(label);
   }
   const xLabel = (i, text) => {

@@ -117,6 +117,13 @@
   .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 16px; align-items: start; }
   .pair .card { min-width: 0; }
   :is(#returns-unknown, #income-missing, #income-unknown) ul { margin: 8px 0 0; padding-left: 20px; }
+  .costs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; margin-top: 16px; }
+  .costs .card { margin-top: 0; min-width: 0; }
+  .costs h2 { margin: 0; }
+  .costs .stat-value { margin-top: 8px; }
+  .costs .chart-wrap { margin: 8px 0 4px; }
+  .per { font-size: 13px; font-weight: 400; color: var(--ink-2); }
+  #recurring-ended-section { margin-top: 32px; }
   .accounts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
   .accounts h3 { font-size: 13px; margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
   .accounts table td { border: none; padding: 2px 0; }
@@ -152,6 +159,7 @@
       <button type="button" data-set="tab" data-value="worth">Net worth</button>
       <button type="button" data-set="tab" data-value="returns" id="tab-returns">Returns</button>
       <button type="button" data-set="tab" data-value="income" id="tab-income">Income</button>
+      <button type="button" data-set="tab" data-value="recurring" id="tab-recurring">Recurring</button>
       <button type="button" data-set="tab" data-value="bonds" id="tab-bonds">Premium Bonds</button>
     </div>
 
@@ -374,6 +382,55 @@
         <div class="table-scroll"><table id="income-sources"></table></div>
         <p class="muted">Shares count when sold, as that's when they're taxed. Capital gains count only when money is taken out, worked out from month-end values, so they can differ a little from the provider's figures. Gifts, refunds, tax relief and growth that hasn't been sold aren't counted.</p>
       </section>
+    </div>
+
+    <div id="panel-recurring" hidden>
+      <section class="card" aria-label="Recurring costs summary">
+        <div class="hero">
+          <div>
+            <div class="stat-label">Recurring costs</div>
+            <div class="hero-value" id="recurring-month"></div>
+            <div class="delta">a month on average</div>
+          </div>
+          <div>
+            <div class="stat-label">Per year</div>
+            <div class="stat-value" id="recurring-year"></div>
+            <div class="delta">&nbsp;</div>
+          </div>
+          <div>
+            <div class="stat-label">On the year before</div>
+            <div class="stat-value" id="recurring-change"></div>
+            <div class="delta" id="recurring-change-sub"></div>
+          </div>
+          <div>
+            <div class="stat-label">Optional</div>
+            <div class="stat-value" id="recurring-optional"></div>
+            <div class="delta muted" id="recurring-optional-sub"></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="filters">
+        <div class="seg" role="group" aria-label="Date range">
+          <button type="button" data-set="recurringRange" data-value="36">3Y</button>
+          <button type="button" data-set="recurringRange" data-value="60">5Y</button>
+          <button type="button" data-set="recurringRange" data-value="0">All</button>
+        </div>
+      </div>
+
+      <div class="costs" id="recurring-current"></div>
+
+      <section class="card">
+        <h2>All recurring costs</h2>
+        <div class="table-scroll"><table id="recurring-table"></table></div>
+        <p class="muted">Budget categories with #recurring in their note in Actual. Each chart has its own scale. Something paid once a year counts its latest payment; anything else, the 12 months up to its latest payment. Refunds come off. Changes only compare costs that also have a full year before that.</p>
+      </section>
+
+      <div id="recurring-ended-section">
+        <h2>Not paid for over a year</h2>
+        <div class="costs" id="recurring-ended"></div>
+        <p class="muted">Not part of the totals.</p>
+      </div>
     </div>
 
     <div id="panel-bonds" hidden>

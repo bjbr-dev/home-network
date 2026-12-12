@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { createApp } from './app.js';
-import { loadAccounts, shutdown } from './actual.js';
+import { loadAccounts, loadCategories, shutdown } from './actual.js';
 import { withLoginBackoff } from './backoff.js';
 
 const env = {
@@ -24,6 +24,7 @@ const bondRates = JSON.parse(await readFile(new URL('../data/premium-bond-rates.
 
 const server = createApp({
   loadAccounts: withLoginBackoff((today) => loadAccounts(env, today)),
+  loadCategories,
   // Re-read on every refresh so mapping edits apply without a restart.
   loadConfig: async () => JSON.parse(await readFile(CONFIG_FILE, 'utf8')),
   bondRates,
