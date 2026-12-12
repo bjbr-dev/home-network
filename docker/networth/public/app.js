@@ -544,6 +544,10 @@ function renderAll() {
 }
 
 async function load(force = false) {
+  // Nothing to show until the first report arrives; after that, a refresh
+  // dims the figures already on the page instead.
+  $('spinner').hidden = report !== null;
+  if (!report) $('error').hidden = true;
   $('content').classList.add('loading');
   try {
     const res = await fetch(`/api/networth${force ? '?refresh' : ''}`);
@@ -551,11 +555,13 @@ async function load(force = false) {
     if (!res.ok) throw new Error(body.error ?? res.statusText);
     report = body;
     $('error').hidden = true;
+    $('content').hidden = false; // before rendering: the chart measures its width
     renderAll();
   } catch (err) {
     $('error').hidden = false;
     $('error').textContent = `Couldn't load from Actual: ${err.message}`;
   } finally {
+    $('spinner').hidden = true;
     $('content').classList.remove('loading');
   }
 }
