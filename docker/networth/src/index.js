@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { createApp } from './app.js';
 import { loadAccounts, shutdown } from './actual.js';
+import { withLoginBackoff } from './backoff.js';
 
 const env = {
   ACTUAL_SERVER_URL: process.env.ACTUAL_SERVER_URL ?? 'http://actualbudget:5006',
@@ -20,7 +21,7 @@ for (const key of ['ACTUAL_PASSWORD', 'ACTUAL_SYNC_ID']) {
 }
 
 const server = createApp({
-  loadAccounts: (today) => loadAccounts(env, today),
+  loadAccounts: withLoginBackoff((today) => loadAccounts(env, today)),
   // Re-read on every refresh so mapping edits apply without a restart.
   loadConfig: async () => JSON.parse(await readFile(CONFIG_FILE, 'utf8')),
   cacheMinutes: Number(process.env.CACHE_MINUTES ?? 10),

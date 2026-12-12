@@ -120,6 +120,8 @@ cd docker/networth && docker compose up -d --build
 
 The page is at `https://networth.home.bjbr.me`. Figures are cached for 10 minutes (`CACHE_MINUTES` in `networth.env` changes this); the **Refresh** button forces a sync with Actual. `@actual-app/api` is pinned in `package.json` and `package-lock.json`. Keep it close to the Actual server's version: when `actual-server:latest` moves to a new release, bump it with `npm install @actual-app/api@<version>` and commit the lockfile. A sync error after an Actual update usually means it's due.
 
+If Actual rejects the login, the page shows the error and doesn't try again for 5 minutes (**Refresh** included), because too many failed logins make Actual return `too-many-requests`. After correcting the password in `networth.env`, run `docker compose up -d --force-recreate` to apply it and retry straight away.
+
 Unlike Actual itself, the page has no login. It's only reachable on the LAN, but anyone on the network can see it.
 
 To run the tests: `cd docker/networth && node --test` (Node 22+, no dependencies needed).
