@@ -20,10 +20,13 @@ for (const key of ['ACTUAL_PASSWORD', 'ACTUAL_SYNC_ID']) {
   }
 }
 
+const bondRates = JSON.parse(await readFile(new URL('../data/premium-bond-rates.json', import.meta.url), 'utf8')).rates;
+
 const server = createApp({
   loadAccounts: withLoginBackoff((today) => loadAccounts(env, today)),
   // Re-read on every refresh so mapping edits apply without a restart.
   loadConfig: async () => JSON.parse(await readFile(CONFIG_FILE, 'utf8')),
+  bondRates,
   cacheMinutes: Number(process.env.CACHE_MINUTES ?? 10),
 });
 

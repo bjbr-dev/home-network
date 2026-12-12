@@ -1,0 +1,24 @@
+{
+  "source": "https://www.nsandi.com/historical-interest-rates",
+  "note": "Premium Bonds prize fund rate (% a year) and odds per £1 Bond, from the first draw each applied to. Add a line when NS&I announces a change.",
+  "rates": [
+    { "from": "2017-12", "rate": 1.40, "odds": 24500 },
+    { "from": "2020-12", "rate": 1.00, "odds": 34500 },
+    { "from": "2022-06", "rate": 1.40, "odds": 24500 },
+    { "from": "2022-10", "rate": 2.20, "odds": 24000 },
+    { "from": "2023-01", "rate": 3.00, "odds": 24000 },
+    { "from": "2023-02", "rate": 3.15, "odds": 24000 },
+    { "from": "2023-03", "rate": 3.30, "odds": 24000 },
+    { "from": "2023-07", "rate": 3.70, "odds": 24000 },
+    { "from": "2023-08", "rate": 4.00, "odds": 22000 },
+    { "from": "2023-09", "rate": 4.65, "odds": 21000 },
+    { "from": "2024-03", "rate": 4.40, "odds": 21000 },
+    { "from": "2024-12", "rate": 4.15, "odds": 22000 },
+    { "from": "2025-01", "rate": 4.00, "odds": 22000 },
+    { "from": "2025-04", "rate": 3.80, "odds": 22000 },
+    { "from": "2025-08", "rate": 3.60, "odds": 22000 },
+    { "from": "2026-04", "rate": 3.30, "odds": 23000 },
+    { "from": "2026-07", "rate": 3.80, "odds": 22000 },
+    { "from": "2026-09", "rate": 4.35, "odds": 21000 }
+  ]
+}

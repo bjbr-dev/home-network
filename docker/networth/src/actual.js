@@ -30,6 +30,7 @@ export async function loadAccounts(env, today) {
   }
 
   const accounts = await api.getAccounts();
+  const payees = new Map((await api.getPayees()).map((p) => [p.id, p.name]));
   const result = [];
   for (const account of accounts) {
     // getTransactions returns split parents with their children nested, so
@@ -38,7 +39,7 @@ export async function loadAccounts(env, today) {
     result.push({
       name: account.name,
       closed: account.closed,
-      transactions: transactions.map((t) => ({ date: t.date, amount: t.amount })),
+      transactions: transactions.map((t) => ({ date: t.date, amount: t.amount, payee: payees.get(t.payee) ?? '' })),
     });
   }
   return result;

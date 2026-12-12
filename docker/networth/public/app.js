@@ -1,4 +1,5 @@
 // Renders the net worth report from /api/networth. No dependencies.
+import { renderBonds } from './bonds.js';
 
 const SLOTS = ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6', '--s7', '--s8'];
 const DARK_LABEL_SLOTS = new Set(['--s4']); // yellow fill takes near-black text
@@ -15,7 +16,7 @@ const monthLabel = (m, style = 'short') =>
   new Date(`${m}-01T00:00:00`).toLocaleDateString('en-GB', { month: style, year: 'numeric' });
 
 // View settings, remembered per browser.
-const DEFAULTS = { range: '36', scope: 'all', mode: 'value', chart: 'bars', events: 'on', milestones: 'off' };
+const DEFAULTS = { range: '36', scope: 'all', mode: 'value', chart: 'bars', events: 'on', milestones: 'off', tab: 'worth', bonds: 'draws' };
 const view = Object.fromEntries(Object.entries(DEFAULTS).map(([k, v]) => [k, stored(k) ?? v]));
 
 let report = null;
@@ -444,13 +445,17 @@ function showTip(row, cats, notes, x, m) {
   }
   for (const n of notes) tip.append(el('div', { class: 'tip-event' }, n.kind === 'milestone' ? `Passed ${n.label}` : n.label));
 
-  const chart = $('chart');
+  placeTip(tip, $('chart'), x, m.top);
+}
+
+/** Show a tooltip beside x, flipping to the left near the chart's edge. */
+function placeTip(tip, chart, x, top) {
   const scale = chart.clientWidth / chart.viewBox.baseVal.width;
   tip.style.display = 'block';
   const xPx = x * scale;
   const left = xPx + 16 + tip.offsetWidth > chart.clientWidth ? xPx - 16 - tip.offsetWidth : xPx + 16;
   tip.style.left = `${Math.max(0, left)}px`;
-  tip.style.top = `${m.top * scale}px`;
+  tip.style.top = `${top * scale}px`;
 }
 
 // Table sort: which column and which way. Months start newest first.
@@ -564,6 +569,11 @@ function renderAccounts() {
   }
 }
 
+/** The tab in view. Premium Bonds only exists when the config sets it up. */
+function currentTab() {
+  return view.tab === 'bonds' && report?.premiumBonds ? 'bonds' : 'worth';
+}
+
 function syncControls() {
   for (const b of document.querySelectorAll('[data-set]')) {
     b.setAttribute('aria-pressed', String(view[b.dataset.set] === b.dataset.value));
@@ -574,6 +584,15 @@ function syncControls() {
 
 function renderView() {
   syncControls();
+  // Charts measure their width, so show the panel before drawing in it.
+  const tab = currentTab();
+  $('tabs').hidden = !report.premiumBonds;
+  $('panel-worth').hidden = tab !== 'worth';
+  $('panel-bonds').hidden = tab !== 'bonds';
+  if (tab === 'bonds') {
+    renderBonds(report.premiumBonds, view, { $, el, svg, money, signedMoney, monthLabel, setDelta, niceStep, placeTip });
+    return;
+  }
   renderChart();
   renderTable();
   renderAccounts();
@@ -633,7 +652,7 @@ $('refresh').addEventListener('click', () => load(true));
 let resizeTimer;
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => report && renderChart(), 150);
+  resizeTimer = setTimeout(() => report && renderView(), 150);
 });
 syncControls();
 load();

@@ -112,6 +112,14 @@ mkdir -p /volume1/docker-data/networth/cache /volume1/docker-data/networth/confi
 ```
 Then create `/volume1/docker-data/networth/config/categories.json`, using [`docker/networth/categories.example.json`](docker/networth/categories.example.json) as the template. It lives outside the repo because it names real accounts. Account names must match Actual's exactly (case doesn't matter). Colours follow the order categories are listed in, so keep the order stable. Life events go in an `events` list (`{ "date": "2022-05", "label": "Bought house" }`); milestones are worked out automatically every `milestoneStep` pounds (default 100000). Accounts in `exclude` are left out entirely. A category marked `"counted": false` (unvested shares, say) is shown as a dashed line on top of the chart, and in the table and account list, but isn't part of any total, change, percentage or milestone. Any account that holds money but isn't listed shows up as **Other**, with a warning at the top of the page. The file is re-read on every refresh, so edits apply without a restart.
 
+An optional `premiumBonds` block adds a **Premium Bonds** tab, which compares the prizes won in each draw with what average luck would give (Bonds in the draw × prize rate ÷ 12):
+- `accounts`: the Actual accounts holding the Bonds.
+- `prizePayees`: the payees used for prizes, in any account, so prizes paid to a bank count too. Prizes in a Bonds account are treated as reinvested.
+- `from`: the first draw to show (optional).
+- `receivedDates`: for deposits that reached NS&I after a month end, the date in Actual mapped to the date NS&I got it (optional).
+
+Deposits enter the draw after a whole calendar month and reinvested prizes enter the next one, as NS&I's rules say. Prize rates are in [`docker/networth/data/premium-bond-rates.json`](docker/networth/data/premium-bond-rates.json), from [NS&I's rate history](https://www.nsandi.com/historical-interest-rates). When NS&I changes the rate, add a line and rebuild.
+
 **3. Deploy**
 
 ```sh

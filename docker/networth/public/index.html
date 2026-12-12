@@ -73,6 +73,8 @@
   .legend li { display: flex; align-items: center; gap: 6px; }
   .key { width: 10px; height: 10px; border-radius: 2px; flex: none; }
   .dash { width: 12px; height: 0; border-top: 2px dashed var(--other); flex: none; }
+  #tabs { margin-top: 16px; }
+  #tabs[hidden] { display: none; }
   .filters { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-top: 24px; }
   .seg { display: flex; gap: 4px; }
   .check { display: flex; align-items: center; gap: 6px; color: var(--ink-2); cursor: pointer; }
@@ -140,6 +142,12 @@
   </div>
 
   <div id="content" hidden>
+    <div id="tabs" class="seg" role="group" aria-label="View" hidden>
+      <button type="button" data-set="tab" data-value="worth">Net worth</button>
+      <button type="button" data-set="tab" data-value="bonds">Premium Bonds</button>
+    </div>
+
+    <div id="panel-worth">
     <section class="card" aria-label="Summary">
       <div class="hero">
         <div>
@@ -202,6 +210,64 @@
       <h2>Accounts today</h2>
       <div class="accounts" id="accounts"></div>
     </section>
+    </div>
+
+    <div id="panel-bonds" hidden>
+      <section class="card" aria-label="Premium Bonds summary">
+        <div class="hero">
+          <div>
+            <div class="stat-label">Luck (100% is average)</div>
+            <div class="hero-value" id="bonds-luck"></div>
+            <div class="delta" id="bonds-luck-delta"></div>
+          </div>
+          <div>
+            <div class="stat-label">Won</div>
+            <div class="stat-value" id="bonds-won"></div>
+            <div class="delta muted" id="bonds-won-sub"></div>
+          </div>
+          <div>
+            <div class="stat-label">Your yearly rate</div>
+            <div class="stat-value" id="bonds-rate"></div>
+            <div class="delta muted" id="bonds-rate-sub"></div>
+          </div>
+          <div>
+            <div class="stat-label">Lucky draws</div>
+            <div class="stat-value" id="bonds-lucky"></div>
+            <div class="delta muted" id="bonds-lucky-sub"></div>
+          </div>
+          <div>
+            <div class="stat-label">In the next draw</div>
+            <div class="stat-value" id="bonds-next"></div>
+            <div class="delta muted" id="bonds-next-sub"></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="filters">
+        <div class="seg" role="group" aria-label="Chart">
+          <button type="button" data-set="bonds" data-value="draws">Each draw</button>
+          <button type="button" data-set="bonds" data-value="running">Running total</button>
+        </div>
+      </div>
+
+      <section class="card">
+        <h2 id="bonds-title"></h2>
+        <ul class="legend">
+          <li><span class="key" style="background: var(--s1)"></span>Won</li>
+          <li><span class="key" style="background: var(--ink-2)"></span>Average luck</li>
+        </ul>
+        <div class="chart-wrap">
+          <svg id="bonds-chart" role="img" aria-label="Premium Bonds prizes won against average luck"></svg>
+          <div class="tip" id="bonds-tip"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Draw by draw</h2>
+        <div class="table-scroll"><table id="bonds-table"></table></div>
+        <p class="muted">Average prize is what was in the draw × the prize rate ÷ 12. The average includes rare prizes of up to £1 million, so most people win a bit less than 100%.</p>
+      </section>
+    </div>
   </div>
 </main>
 <script type="module" src="/app.js"></script>

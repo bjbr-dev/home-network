@@ -3,11 +3,13 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 import { buildReport } from './networth.js';
+import { buildPremiumBonds } from './premiumBonds.js';
 
 const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/bonds.js': ['bonds.js', 'text/javascript; charset=utf-8'],
 };
 
 /** Local date as YYYY-MM-DD (honours the container's TZ). */
@@ -18,9 +20,10 @@ export function localDate(d = new Date()) {
 
 /**
  * loadAccounts(today) -> accounts, loadConfig() -> config. Both are injected
- * so tests and previews can run without an Actual server.
+ * so tests and previews can run without an Actual server. bondRates is the
+ * Premium Bonds prize rate history, used when the config has premiumBonds.
  */
-export function createApp({ loadAccounts, loadConfig, cacheMinutes = 10, now = () => new Date() }) {
+export function createApp({ loadAccounts, loadConfig, bondRates = [], cacheMinutes = 10, now = () => new Date() }) {
   let cached = null; // { at, report }
   let inFlight = null;
 
@@ -32,7 +35,11 @@ export function createApp({ loadAccounts, loadConfig, cacheMinutes = 10, now = (
       inFlight = (async () => {
         const today = localDate(now());
         const [accounts, config] = await Promise.all([loadAccounts(today), loadConfig()]);
-        const report = { ...buildReport(accounts, config, today), updatedAt: now().toISOString() };
+        const report = {
+          ...buildReport(accounts, config, today),
+          premiumBonds: config.premiumBonds ? buildPremiumBonds(accounts, config.premiumBonds, bondRates, today) : null,
+          updatedAt: now().toISOString(),
+        };
         cached = { at: now(), report };
         return report;
       })().finally(() => {

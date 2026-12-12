@@ -15,5 +15,11 @@
   "events": [
     { "date": "2022-05", "label": "Bought house" },
     { "date": "2023-09", "label": "New job" }
-  ]
+  ],
+  "premiumBonds": {
+    "accounts": ["Premium Bonds"],
+    "prizePayees": ["NS&I Winnings"],
+    "from": "2024-01",
+    "receivedDates": { "2024-05-31": "2024-06-03" }
+  }
 }

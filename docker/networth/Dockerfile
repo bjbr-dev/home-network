@@ -13,6 +13,7 @@ RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean -
 
 COPY src ./src
 COPY public ./public
+COPY data ./data
 
 ENV NODE_ENV=production \
     PORT=3000 \
