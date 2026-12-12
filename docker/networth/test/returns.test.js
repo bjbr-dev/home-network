@@ -63,8 +63,8 @@ test('a starting balance is never new money, whatever its tag', () => {
   ])]);
   assert.equal(named(r, 'GIA').opening, 1000_00);
   assert.equal(named(r, 'GIA').own, 0);
-  assert.deepEqual(r.years, [2024]);
-  near(year(r, 'GIA', 2024).pct, 0.1);
+  assert.deepEqual(r.years, ['2024/25']);
+  near(year(r, 'GIA', '2024/25').pct, 0.1);
 });
 
 test('unlinked pension moves are not new money, and the difference is a return', () => {
@@ -129,7 +129,7 @@ test('a vest is money in at its value, with tax apart from returns', () => {
   ], { poundsOnly: ['Shares'] });
   const s = named(r, 'Shares');
   assert.deepEqual([s.vest, s.tax, s.own, s.returns, s.value], [1000_00, -470_00, -580_00, 50_00, 0]);
-  assert.equal(year(r, 'Shares', 2024).why, 'poundsOnly');
+  assert.equal(year(r, 'Shares', '2024/25').why, 'poundsOnly');
   assert.ok(!r.accounts.some((a) => a.name === 'Unvested'));
 });
 
@@ -146,23 +146,39 @@ test('anything no rule covers is listed, not guessed', () => {
 test('percentages weight money by how long it was there', () => {
   const r = build([account('GIA', [
     fromBank('2022-12-31', 1000),
-    fromBank('2023-07-02', 1000), // 182 of 365 days
+    fromBank('2023-07-02', 1000), // 182 of the 270 days since 5 April
     tx('2023-12-31', 150, 'Investment Returns', '#returns'),
   ])], {}, '2023-12-31');
-  near(year(r, 'GIA', 2023).pct, 150 / (1000 + (1000 * 182) / 365));
+  near(year(r, 'GIA', '2023/24').pct, 150 / (1000 + (1000 * 182) / 270));
+});
+
+test('years are tax years, ending on 5 April', () => {
+  const r = build([account('GIA', [
+    fromBank('2023-04-30', 1000),
+    tx('2024-03-31', 50, 'Investment Returns'),
+    fromBank('2024-04-05', 200),
+    fromBank('2024-04-06', 300),
+    tx('2024-04-30', 10, 'Investment Returns'),
+  ])]);
+  assert.deepEqual(r.years, ['2023/24', '2024/25']);
+  assert.deepEqual(r.total.years.map((y) => [y.own, y.returns]), [[1200_00, 50_00], [300_00, 10_00]]);
 });
 
 test('percentages that would mislead are left out, with the reason', () => {
   const grew = tx('2024-12-31', 10, 'Investment Returns');
-  const why = (transactions) => year(build([account('GIA', transactions)]), 'GIA', 2024).why;
+  const why = (transactions) => year(build([account('GIA', transactions)]), 'GIA', '2024/25').why;
   assert.equal(why([fromBank('2024-11-01', 100), grew]), 'short');
   assert.equal(why([fromBank('2024-01-01', 10), fromBank('2024-12-01', 1000), grew]), 'uneven');
 
   // Money that was held but not revalued still counts in the group's average.
   const r = build([account('GIA', [fromBank('2024-01-01', 100)]), account('ISA', [fromBank('2024-01-01', 100), grew])]);
-  assert.equal(year(r, 'GIA', 2024).why, 'unvalued');
-  near(year(r, 'ISA', 2024).pct, 0.1);
-  near(year(r, 'All investments', 2024).pct, 0.05);
+  assert.equal(year(r, 'GIA', '2024/25').why, 'unvalued');
+  near(year(r, 'ISA', '2024/25').pct, 0.1);
+  near(year(r, 'All investments', '2024/25').pct, 0.05);
+
+  // Unless most of the group's money had no valuation.
+  const mostlyUnvalued = build([account('GIA', [fromBank('2024-01-01', 900)]), account('ISA', [fromBank('2024-01-01', 100), grew])]);
+  assert.equal(year(mostlyUnvalued, 'All investments', '2024/25').why, 'unvalued');
 });
 
 test('figures stop at the last month-end valuation', () => {
@@ -212,7 +228,10 @@ test('cash interest and prizes count in any account outside the investments', ()
     account('Bank', [tx('2024-02-01', 25, 'Prizes')]),
     account('Joint', [tx('2024-02-01', 100, 'Interest')]),
   ], { cash: { interestPayees: ['Interest'], prizePayees: ['Prizes'] } });
-  assert.deepEqual(r.cash, [{ year: 2024, interest: 3_00, prizes: 25_00 }]);
+  assert.deepEqual(r.cash, [
+    { year: '2023/24', interest: 3_00, prizes: 25_00 },
+    { year: '2024/25', interest: 0, prizes: 0 },
+  ]);
 });
 
 test('slimTransaction keeps notes, transfers and matching split parts', () => {

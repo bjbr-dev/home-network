@@ -5,9 +5,9 @@ const ALL = 'All investments';
 
 // Why a year has no percentage, from src/returns.js.
 const WHY = {
-  short: 'Held for less than 3 months',
+  short: 'Held for less than 3 months of the tax year',
   uneven: 'Most of the money was only there for a small part of the year',
-  unvalued: 'No valuations that year',
+  unvalued: 'Little or none of it was valued that tax year',
   poundsOnly: 'Shown in pounds only',
 };
 
@@ -59,7 +59,7 @@ export function renderReturns(data, view, h) {
 
   renderSummary(data, scope, h);
   const yearly = view.returns === 'yearly';
-  $('returns-title').textContent = `${scope.name}: ${yearly ? 'money put in and returns each year' : 'value against money put in'}`;
+  $('returns-title').textContent = `${scope.name}: ${yearly ? 'money put in and returns each tax year' : 'value against money put in'}`;
   // In the order the marks appear.
   $('returns-legend').replaceChildren(...(yearly
     ? [legendItem('Money put in', 'var(--other)', h), legendItem('Returns', colour, h)]
@@ -216,8 +216,11 @@ function renderYears(scope, colour, h) {
       fill, 'data-i': i,
     }));
   };
+  // On a narrow screen, "25/26" and only as many as fit, always with the latest.
+  const full = f.slot >= 52;
+  const every = full ? 1 : Math.ceil(38 / f.slot);
   rows.forEach((r, i) => {
-    f.xLabel(i, String(r.year));
+    if ((rows.length - 1 - i) % every === 0) f.xLabel(i, full ? r.year : r.year.slice(2));
     bar(f.x(i) - barW - 1, r.putIn, 'var(--other)', i);
     bar(f.x(i) + 1, r.returns, colour, i);
   });
@@ -256,6 +259,7 @@ function signedCell(value, h, attrs = {}) {
 }
 const plainCell = (value, { el, money }, attrs = {}) => el('td', attrs, value === 0 ? '—' : money(value));
 
+// Years are tax years, like "2025/26".
 const yearName = (y) => `${y.year}${y.estimated ? ' (est.)' : ''}`;
 
 function pctCell(y, { el, pct }) {
@@ -268,7 +272,7 @@ function renderYearTable(scope, h) {
   const years = scope.years.filter((y) => y.held);
   const columns = FLOW_COLUMNS.filter(([key]) => years.some((y) => y[key] !== 0));
   const charges = years.some((y) => y.charges !== 0);
-  $('returns-years-title').textContent = `${scope.name}, year by year`;
+  $('returns-years-title').textContent = `${scope.name}, by tax year`;
 
   const cells = (s) => [
     ...columns.map(([key]) => plainCell(s[key], h)),
@@ -284,7 +288,7 @@ function renderYearTable(scope, h) {
   const total = el('tr');
   total.append(el('td', { class: 'total' }, 'All years'), ...cells(scope), el('td'));
   tbody.append(total);
-  const titles = ['Year', ...columns.map(([, t]) => t), 'Returns', ...(charges ? ['Of which charges'] : []), 'Return'];
+  const titles = ['Tax year', ...columns.map(([, t]) => t), 'Returns', ...(charges ? ['Of which charges'] : []), 'Return'];
   $('returns-years').replaceChildren(headRow(titles, h), tbody);
 }
 
@@ -392,5 +396,5 @@ function renderCash(cash, h) {
   };
   for (const y of [...years].reverse()) add(String(y.year), y.interest, y.prizes);
   add('All years', total('interest'), total('prizes'), 'total');
-  $('returns-cash-table').replaceChildren(headRow(['Year', 'Savings interest', 'Premium Bonds prizes', 'Total'], h), tbody);
+  $('returns-cash-table').replaceChildren(headRow(['Tax year', 'Savings interest', 'Premium Bonds prizes', 'Total'], h), tbody);
 }

@@ -14,6 +14,8 @@ const MIN_DAYS = 90;
 // Below this share of the year's peak, most of the money was there for only
 // a small part of the year and a yearly percentage exaggerates.
 const MIN_AVERAGE_OF_PEAK = 0.4;
+// A group needs at least this share of its money in accounts that were valued.
+const MIN_VALUED = 0.5;
 
 const norm = (s) => (s ?? '').trim().toLowerCase();
 const dayNumber = (date) => Date.parse(date) / 86_400_000;
@@ -23,6 +25,14 @@ function monthEnd(month) {
   const [y, m] = month.split('-').map(Number);
   return `${month}-${new Date(Date.UTC(y, m, 0)).getUTCDate()}`;
 }
+
+/** The tax year starting on 6 April of `y`: { year: "2025/26", start, end }. */
+function taxYear(y) {
+  return { year: `${y}/${String((y + 1) % 100).padStart(2, '0')}`, start: `${y}-04-06`, end: `${y + 1}-04-05` };
+}
+/** The calendar year that a date's tax year started in. */
+const taxYearStart = (date) => Number(date.slice(0, 4)) - (date.slice(5) < '04-06' ? 1 : 0);
+const within = (date, { start, end }) => date >= start && date <= end;
 
 /** Splits as their parts, and nothing after `until`. */
 const flatten = (transactions, until) =>
@@ -103,17 +113,17 @@ function lastValuation(items, today) {
 }
 
 /**
- * One year's return as a single Modified Dietz period: returns ÷ the average
+ * One tax year's return as a single Modified Dietz period: returns ÷ the average
  * balance, with each payment weighted by how long it was there. Not
  * annualised. `pct` is null, with the reason in `why`, when it would mislead.
  */
 function yearReturn(items, year, asOf, poundsOnly) {
-  const yearEnd = `${year}-12-31` < asOf ? `${year}-12-31` : asOf;
-  const before = sum(items.filter((x) => x.date < `${year}-01-01`));
-  const inYear = items.filter((x) => x.date >= `${year}-01-01` && x.date <= yearEnd);
+  const yearEnd = year.end < asOf ? year.end : asOf;
+  const before = sum(items.filter((x) => x.date < year.start));
+  const inYear = items.filter((x) => within(x.date, year));
   const returns = sum(inYear.filter((x) => x.isReturn));
   const held = before !== 0 || inYear.some((x) => x.amount !== 0);
-  const result = { year, returns, pct: null, why: null, held };
+  const result = { year: year.year, returns, pct: null, why: null, held };
   if (!held) return result;
 
   const byDay = new Map();
@@ -125,7 +135,7 @@ function yearReturn(items, year, asOf, poundsOnly) {
     balance += byDay.get(d);
     peak = Math.max(peak, balance);
   }
-  const start = before !== 0 ? dayNumber(`${year - 1}-12-31`) : dayNumber(days[0]);
+  const start = before !== 0 ? dayNumber(year.start) - 1 : dayNumber(days[0]);
   const end = balance === 0 && days.length > 0 ? dayNumber(days.at(-1)) : dayNumber(yearEnd);
   const span = end - start;
   const weighted = (x) => (x.amount * (end - dayNumber(x.date))) / span;
@@ -133,8 +143,15 @@ function yearReturn(items, year, asOf, poundsOnly) {
     ? before + inYear.filter((x) => !x.isReturn).reduce((s, x) => s + weighted(x), 0)
     : 0;
 
+  // The same average, for only the accounts with a valuation this year.
+  const valued = new Set(inYear.filter((x) => x.kind === 'growth').map((x) => x.holding));
+  const valuedAverage = span > 0
+    ? sum(items.filter((x) => valued.has(x.holding) && x.date < year.start))
+      + inYear.filter((x) => valued.has(x.holding) && x.kind !== 'growth' && x.kind !== 'charge').reduce((s, x) => s + weighted(x), 0)
+    : 0;
+
   if (poundsOnly) result.why = 'poundsOnly';
-  else if (!inYear.some((x) => x.kind === 'growth')) result.why = 'unvalued';
+  else if (valued.size === 0 || valuedAverage < average * MIN_VALUED) result.why = 'unvalued';
   else if (span < MIN_DAYS) result.why = 'short';
   else if (average <= 0 || average < peak * MIN_AVERAGE_OF_PEAK) result.why = 'uneven';
   else result.pct = returns / average;
@@ -161,8 +178,8 @@ function summarise(name, holdings, all, { asOf, years, months, config }) {
   const poundsOnly = holdings.length === 1 && (config.poundsOnly ?? []).some((n) => norm(n) === norm(name));
   const estimatedIn = (year) => holdings.some((h) => {
     const until = config.estimatedUntil?.[h.name];
-    return Boolean(until) && year <= Number(until.slice(0, 4))
-      && items.some((x) => x.holding === h && x.date <= `${year}-12-31`);
+    return Boolean(until) && year.start <= monthEnd(until)
+      && items.some((x) => x.holding === h && x.date <= year.end);
   });
 
   return {
@@ -173,7 +190,7 @@ function summarise(name, holdings, all, { asOf, years, months, config }) {
     value: sum(items),
     years: years.map((year) => ({
       ...yearReturn(items, year, asOf, poundsOnly),
-      ...flowsIn(items.filter((x) => x.date.startsWith(`${year}-`))),
+      ...flowsIn(items.filter((x) => within(x.date, year))),
       estimated: estimatedIn(year),
     })),
     series: months.map((month) => {
@@ -271,21 +288,20 @@ export function buildReturns(accounts, fullConfig, today) {
   const firstOf = (list) => list.map((x) => x.date).reduce((a, b) => (a < b ? a : b));
   const growth = all.filter((x) => x.kind === 'growth');
   // Start at the first year with returns: before that there's only a starting value.
-  const firstYear = Number(firstOf(growth.length > 0 ? growth : all).slice(0, 4));
   const years = [];
-  for (let y = firstYear; y <= Number(asOf.slice(0, 4)); y += 1) years.push(y);
+  for (let y = taxYearStart(firstOf(growth.length > 0 ? growth : all)); y <= taxYearStart(asOf); y += 1) years.push(taxYear(y));
   const shared = { asOf, years, months: monthRange(monthOf(firstOf(all)), monthOf(asOf)), config };
 
   const interestPayees = new Set((config.cash?.interestPayees ?? []).map(norm));
   const prizePayees = new Set((config.cash?.prizePayees ?? []).map(norm));
   const cashItems = included.filter((a) => !byAccountId.has(a.id)).flatMap((a) => flatten(a.transactions, asOf));
   const cashIn = (payees, year) =>
-    sum(cashItems.filter((t) => payees.has(norm(t.payee)) && t.date.startsWith(`${year}-`)));
+    sum(cashItems.filter((t) => payees.has(norm(t.payee)) && within(t.date, year)));
   const property = config.property ? buildProperty(accounts, config.property, asOf) : null;
 
   return {
     asOf,
-    years,
+    years: years.map((y) => y.year),
     total: summarise('All investments', holdings, all, shared),
     categories: fullConfig.categories
       .map((c) => c.name)
@@ -297,7 +313,7 @@ export function buildReturns(accounts, fullConfig, today) {
     }),
     property,
     cash: config.cash
-      ? years.map((year) => ({ year, interest: cashIn(interestPayees, year), prizes: cashIn(prizePayees, year) }))
+      ? years.map((year) => ({ year: year.year, interest: cashIn(interestPayees, year), prizes: cashIn(prizePayees, year) }))
       : null,
     unknown: [
       ...all.filter((x) => x.kind === 'unknown').map((x) => ({ ...x, account: x.holding.name })),

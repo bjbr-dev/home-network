@@ -120,7 +120,7 @@ An optional `premiumBonds` block adds a **Premium Bonds** tab, which compares th
 
 Deposits enter the draw after a whole calendar month and reinvested prizes enter the next one, as NS&I's rules say. Prize rates are in [`docker/networth/data/premium-bond-rates.json`](docker/networth/data/premium-bond-rates.json), from [NS&I's rate history](https://www.nsandi.com/historical-interest-rates). When NS&I changes the rate, add a line and rebuild.
 
-An optional `returns` block adds a **Returns** tab, which splits each investment's value into money put in and returns, by account, category and year:
+An optional `returns` block adds a **Returns** tab, which splits each investment's value into money put in and returns, by account, category and tax year:
 - `categories`: the categories that count as investments.
 - `merge`: accounts that are really one, as `{ "Name to show": ["Account", "Account (old)"] }`.
 - `payrollPayees` and `taxReliefPayees`: payees whose contributions are shown separately from your own.
@@ -139,7 +139,7 @@ Each transaction is sorted by the first of these that applies:
 
 Anything else is listed at the top of the tab to be tagged. Moves between two investments cancel out in their category or the total; if the amounts differ, the difference is a return.
 
-A year's percentage is its returns ÷ the average balance, weighted by how long each payment was there (Modified Dietz over the whole year, not chained by month, because one valuation just after a big withdrawal can distort a chained figure). It's left out when it would mislead: under 3 months held, an average balance under 40% of the year's peak, or no valuations. Figures stop at the last month end with a valuation, so they can differ slightly from the Net worth tab.
+Years are tax years, 6 April to 5 April. Money in and out is split exactly, but values are entered at month end, so growth from 1 to 5 April counts in the next year. A year's percentage is its returns ÷ the average balance, weighted by how long each payment was there (Modified Dietz over the whole year, not chained by month, because one valuation just after a big withdrawal can distort a chained figure). It's left out when it would mislead: under 3 months held, an average balance under 40% of the year's peak, or less than half of the money in accounts valued that year. Figures stop at the last month end with a valuation, so they can differ slightly from the Net worth tab.
 
 **3. Deploy**
 
