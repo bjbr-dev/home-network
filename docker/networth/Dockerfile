@@ -6,7 +6,10 @@ WORKDIR /app
 # to the Actual server's version; bump it in package.json when the server
 # moves to a new release.
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+# better-sqlite3 ships prebuilt binaries, but npm still tries to compile it
+# because it has a binding.gyp, and this image has no compiler. No dependency
+# needs its install scripts, so skip them.
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 
 COPY src ./src
 COPY public ./public
