@@ -118,11 +118,32 @@ Then create `/volume1/docker-data/networth/config/categories.json`, using [`dock
 cd docker/networth && docker compose up -d --build
 ```
 
-The page is at `https://networth.home.bjbr.me`. Figures are cached for 10 minutes (`CACHE_MINUTES` in `networth.env` changes this); the **Refresh** button forces a sync with Actual. The image installs the latest `@actual-app/api` at build time so it stays in step with `actual-server:latest` — `update.sh` rebuilds it along with everything else.
+The page is at `https://networth.home.bjbr.me`. Figures are cached for 10 minutes (`CACHE_MINUTES` in `networth.env` changes this); the **Refresh** button forces a sync with Actual. `@actual-app/api` is pinned in `package.json` and `package-lock.json`. Keep it close to the Actual server's version: when `actual-server:latest` moves to a new release, bump it with `npm install @actual-app/api@<version>` and commit the lockfile. A sync error after an Actual update usually means it's due.
 
 Unlike Actual itself, the page has no login. It's only reachable on the LAN, but anyone on the network can see it.
 
 To run the tests: `cd docker/networth && node --test` (Node 22+, no dependencies needed).
+
+**Running locally**
+
+To work on the page against real data from another machine on the LAN:
+
+```sh
+cd docker/networth
+npm install
+```
+
+Create `networth.env` there (gitignored) and copy in your `categories.json` (also gitignored):
+```
+ACTUAL_SERVER_URL=https://budget.home.bjbr.me
+ACTUAL_PASSWORD='your-password'
+ACTUAL_SYNC_ID=your-sync-id
+DATA_DIR=.cache
+CONFIG_FILE=categories.json
+CACHE_MINUTES=60
+```
+
+Then `npm run dev` and open http://localhost:3000. Changes under `public/` show on refresh; changes under `src/` restart the server. The long cache avoids logging in to Actual on every restart — use the page's Refresh button to pull new data.
 
 ## NAS — UGREEN DXP4800 Pro
 

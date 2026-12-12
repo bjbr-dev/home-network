@@ -1,2 +1,5 @@
 docker/caddy/cloudflare.env
 docker/networth/networth.env
+docker/networth/node_modules/
+docker/networth/.cache/
+docker/networth/categories.json
