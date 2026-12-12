@@ -9,6 +9,9 @@ const WHY = {
   uneven: 'Most of the money was only there for a small part of the year',
   unvalued: 'Little or none of it was valued that tax year',
   poundsOnly: 'Shown in pounds only',
+  underYear: 'Held for less than a year',
+  neverValued: 'Little or none of it has been valued',
+  noRate: 'No single rate fits its payments',
 };
 
 const FLOW_COLUMNS = [
@@ -90,6 +93,11 @@ function renderSummary(data, s, h) {
   $('returns-year-label').textContent = `${year.year} so far`;
   $('returns-year').textContent = year.pct === null ? signedMoney(year.returns) : pct.format(year.pct);
   $('returns-year-sub').textContent = year.pct === null ? (WHY[year.why] ?? 'Nothing held') : signedMoney(year.returns);
+  $('returns-rate').textContent = s.perYear.pct === null ? '—' : pct.format(s.perYear.pct);
+  let rateNote = 'Since the start';
+  if (s.perYear.pct === null) rateNote = WHY[s.perYear.why] ?? 'Nothing held';
+  else if (s.perYear.estimated) rateNote = 'Since the start, part estimated';
+  $('returns-rate-sub').textContent = rateNote;
   $('returns-charges').textContent = s.charges ? money(-s.charges) : '—';
   $('returns-charges-sub').textContent = s.charges ? 'Already taken off the returns' : 'None recorded';
 }
@@ -268,6 +276,12 @@ function pctCell(y, { el, pct }) {
   return el('td', { class: 'muted', title: WHY[y.why] ?? '' }, '—');
 }
 
+function rateCell(s, { el, pct }) {
+  const { pct: rate, why, estimated } = s.perYear;
+  if (rate === null) return el('td', { class: 'muted', title: WHY[why] ?? '' }, '—');
+  return el('td', { class: 'total' }, `${pct.format(rate)} a year${estimated ? ' (est.)' : ''}`);
+}
+
 function renderYearTable(scope, h) {
   const { $, el } = h;
   const years = scope.years.filter((y) => y.held);
@@ -287,7 +301,7 @@ function renderYearTable(scope, h) {
     tbody.append(tr);
   }
   const total = el('tr');
-  total.append(el('td', { class: 'total' }, 'All years'), ...cells(scope), el('td'));
+  total.append(el('td', { class: 'total' }, 'All years'), ...cells(scope), rateCell(scope, h));
   tbody.append(total);
   const titles = ['Tax year', ...columns.map(([, t]) => t), 'Returns', ...(charges ? ['Of which charges'] : []), 'Return'];
   $('returns-years').replaceChildren(headRow(titles, h), tbody);
@@ -355,9 +369,20 @@ function renderMatrix(data, h) {
       }
       tr.append(td);
     }
+    const rate = el('td', isGroup ? { class: 'total' } : {});
+    const { pct: perYear, why, estimated } = s.perYear;
+    if (perYear === null) {
+      rate.textContent = '—';
+      rate.title = WHY[why] ?? '';
+    } else {
+      const span = el('span');
+      h.setDelta(span, perYear, `${pct.format(perYear)}${estimated ? ' est.' : ''}`);
+      rate.append(span);
+    }
+    tr.append(rate);
     tbody.append(tr);
   });
-  $('returns-matrix').replaceChildren(headRow(['Account', ...data.years.map(String)], h), tbody);
+  $('returns-matrix').replaceChildren(headRow(['Account', ...data.years.map(String), 'Per year since start'], h), tbody);
 }
 
 function renderAllowance(allowance, h) {

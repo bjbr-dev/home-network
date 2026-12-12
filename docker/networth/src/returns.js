@@ -18,6 +18,10 @@ const MIN_DAYS = 90;
 const MIN_AVERAGE_OF_PEAK = 0.4;
 // A group needs at least this share of its money in accounts that were valued.
 const MIN_VALUED = 0.5;
+// A yearly rate needs at least a year, or it scales up a few months' luck.
+const MIN_RATE_DAYS = 365;
+// Rates to look between: losing nearly everything, up to 100 times a year.
+const RATE_STEPS = [-0.99, -0.9, -0.75, -0.5, -0.25, -0.1, 0, 0.1, 0.25, 0.5, 1, 2, 5, 10, 100];
 
 const norm = (s) => (s ?? '').trim().toLowerCase();
 const dayNumber = (date) => Date.parse(date) / 86_400_000;
@@ -160,6 +164,54 @@ function yearReturn(items, year, asOf, poundsOnly) {
   return result;
 }
 
+/**
+ * The yearly rate that makes dated flows net to zero, worked out as Excel's
+ * XIRR does (365-day years). Money paid in is negative. Null if no rate fits,
+ * or more than one does, as none of them is then the answer.
+ */
+export function xirr(flows) {
+  const first = Math.min(...flows.map((x) => dayNumber(x.date)));
+  const net = (rate) =>
+    flows.reduce((s, x) => s + x.amount / (1 + rate) ** ((dayNumber(x.date) - first) / 365), 0);
+  const brackets = [];
+  for (let i = 1; i < RATE_STEPS.length; i += 1) {
+    if (net(RATE_STEPS[i - 1]) > 0 !== net(RATE_STEPS[i]) > 0) brackets.push([RATE_STEPS[i - 1], RATE_STEPS[i]]);
+  }
+  if (brackets.length !== 1) return null;
+  let [low, high] = brackets[0];
+  const lowPositive = net(low) > 0;
+  for (let i = 0; i < 60; i += 1) {
+    const mid = (low + high) / 2;
+    if (net(mid) > 0 === lowPositive) low = mid;
+    else high = mid;
+  }
+  return (low + high) / 2;
+}
+
+/**
+ * The return per year since the first money went in: { pct, why }. The value
+ * at `asOf` counts as if it were all taken out that day.
+ */
+function rateSinceStart(items, asOf, poundsOnly) {
+  const moving = items.filter((x) => x.amount !== 0);
+  if (moving.length === 0) return { pct: null, why: null };
+  const dates = moving.map((x) => x.date).sort();
+  const value = sum(moving);
+  const end = value === 0 ? dates.at(-1) : asOf;
+  if (poundsOnly) return { pct: null, why: 'poundsOnly' };
+
+  // Pounds × days, for everything and for only the accounts ever valued.
+  const valued = new Set(moving.filter((x) => x.kind === 'growth').map((x) => x.holding));
+  const size = (list) => list.reduce((s, x) => s + x.amount * (dayNumber(end) - dayNumber(x.date)), 0);
+  if (valued.size === 0 || size(moving.filter((x) => valued.has(x.holding))) < size(moving) * MIN_VALUED) {
+    return { pct: null, why: 'neverValued' };
+  }
+  if (dayNumber(end) - dayNumber(dates[0]) < MIN_RATE_DAYS) return { pct: null, why: 'underYear' };
+  const flows = moving.filter((x) => !x.isReturn).map((x) => ({ date: x.date, amount: -x.amount }));
+  const pct = xirr([...flows, { date: end, amount: value }]);
+  return { pct, why: pct === null ? 'noRate' : null };
+}
+
 /** Totals, years and month-by-month figures for a set of holdings. */
 function summarise(name, holdings, all, { asOf, years, months, config }) {
   const members = new Set(holdings);
@@ -195,6 +247,10 @@ function summarise(name, holdings, all, { asOf, years, months, config }) {
     ...flowsIn(items),
     returns: sum(items.filter((x) => x.isReturn)),
     value: sum(items),
+    perYear: {
+      ...rateSinceStart(items, asOf, poundsOnly),
+      estimated: holdings.some((h) => config.estimatedUntil?.[h.name] && items.some((x) => x.holding === h)),
+    },
     years: years.map((year) => ({
       ...yearReturn(items, year, asOf, poundsOnly),
       ...flowsIn(items.filter((x) => within(x.date, year))),

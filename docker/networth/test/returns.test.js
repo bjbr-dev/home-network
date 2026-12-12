@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FLOWS, buildReturns } from '../src/returns.js';
+import { FLOWS, buildReturns, xirr } from '../src/returns.js';
 import { slimTransaction } from '../src/transactions.js';
 
 const config = {
@@ -188,6 +188,45 @@ test('percentages weight money by how long it was there', () => {
     tx('2023-12-31', 150, 'Investment Returns', '#returns'),
   ])], {}, '2023-12-31');
   near(year(r, 'GIA', '2023/24').pct, 150 / (1000 + (1000 * 182) / 270));
+});
+
+test('xirr matches the example in the Excel documentation', () => {
+  const rate = xirr([
+    ['2008-01-01', -10000], ['2008-03-01', 2750], ['2008-10-30', 4250], ['2009-02-15', 3250], ['2009-04-01', 2750],
+  ].map(([date, amount]) => ({ date, amount })));
+  assert.ok(Math.abs(rate - 0.373362535) < 1e-6, String(rate));
+});
+
+test('xirr gives nothing when no rate fits, or two do', () => {
+  assert.equal(xirr([{ date: '2023-01-01', amount: -100 }, { date: '2024-01-01', amount: 0 }]), null);
+  // Fits both 10% and 20%.
+  assert.equal(xirr([['2021-01-01', -10000], ['2022-01-01', 23000], ['2023-01-01', -13200]].map(([date, amount]) => ({ date, amount }))), null);
+});
+
+test('the rate since the start is per year, and ignores moves inside a group', () => {
+  const r = build([
+    account('Old pension', [
+      tx('2022-12-31', 1000, 'Employer', '#contribution'),
+      tx('2023-12-31', 100, 'Investment Returns', '#returns'),
+      tx('2023-12-31', -1100, 'New pension'),
+    ]),
+    account('New pension', [
+      tx('2023-12-31', 1100, 'Old pension'),
+      tx('2024-12-30', 110, 'Investment Returns', '#returns'),
+      tx('2024-12-31', 0.01, 'Investment Returns', '#returns'),
+    ]),
+    account('Coins', [
+      tx('2024-06-30', 100, 'Bank', '', 'Bank'),
+      tx('2024-12-31', 50, 'Investment Returns', '#returns'),
+    ]),
+    account('GIA', [tx('2022-12-31', 1000, 'Bank', '', 'Bank')]),
+  ]);
+  const rate = (name) => named(r, name).perYear;
+  for (const name of ['Old pension', 'New pension', 'Pension']) {
+    assert.ok(Math.abs(rate(name).pct - 0.1) < 1e-3, `${name} ${rate(name).pct}`);
+  }
+  assert.deepEqual([rate('Coins').pct, rate('Coins').why], [null, 'underYear']);
+  assert.deepEqual([rate('GIA').pct, rate('GIA').why], [null, 'neverValued']);
 });
 
 test('years are tax years, ending on 5 April', () => {

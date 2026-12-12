@@ -141,7 +141,7 @@ Each transaction is sorted by the first of these that applies:
 
 Anything else is listed at the top of the tab to be tagged. Moves between two investments cancel out in their category or the total; if the amounts differ, the difference is a return.
 
-Years are tax years, 6 April to 5 April. Money in and out is split exactly, but values are entered at month end, so growth from 1 to 5 April counts in the next year. A year's percentage is its returns ÷ the average balance, weighted by how long each payment was there (Modified Dietz over the whole year, not chained by month, because one valuation just after a big withdrawal can distort a chained figure). It's left out when it would mislead: under 3 months held, an average balance under 40% of the year's peak, or less than half of the money in accounts valued that year. Figures stop at the last month end with a valuation, so they can differ slightly from the Net worth tab.
+Years are tax years, 6 April to 5 April. Money in and out is split exactly, but values are entered at month end, so growth from 1 to 5 April counts in the next year. A year's percentage is its returns ÷ the average balance, weighted by how long each payment was there (Modified Dietz over the whole year, not chained by month, because one valuation just after a big withdrawal can distort a chained figure). It's left out when it would mislead: under 3 months held, an average balance under 40% of the year's peak, or less than half of the money in accounts valued that year. The return per year since the start is an XIRR, worked out as Excel does, and is left out under a year held. Figures stop at the last month end with a valuation, so they can differ slightly from the Net worth tab.
 
 **3. Deploy**
 
