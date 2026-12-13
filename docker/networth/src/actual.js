@@ -48,18 +48,6 @@ export async function loadAccounts(env, today) {
   return result;
 }
 
-/** Budget categories with their notes. Call after loadAccounts, which syncs. */
-export async function loadCategories() {
-  const result = [];
-  for (const group of await api.getCategoryGroups()) {
-    for (const c of group.categories ?? []) {
-      const note = await api.getNote(c.id);
-      result.push({ id: c.id, name: c.name, group: group.name, note: note?.note ?? '' });
-    }
-  }
-  return result;
-}
-
 export async function shutdown() {
   if (ready) await api.shutdown();
 }

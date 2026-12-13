@@ -20,10 +20,7 @@ export function slimTransaction(t, payees, categories = new Map()) {
     notes: t.notes ?? '',
     transferTo: payee?.transfer_acct ?? null,
   };
-  if (categories.has(t.category)) {
-    slim.category = categories.get(t.category);
-    slim.categoryId = t.category; // names can repeat between groups
-  }
+  if (categories.has(t.category)) slim.category = categories.get(t.category);
   const parts = t.is_parent ? (t.subtransactions ?? []) : [];
   if (parts.length > 0 && parts.reduce((s, p) => s + p.amount, 0) === t.amount) {
     slim.parts = parts.map((p) => slimTransaction({ ...p, date: t.date }, payees, categories));
