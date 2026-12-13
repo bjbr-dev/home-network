@@ -1,0 +1,43 @@
+#!/bin/sh
+# Stops private data reaching this public repo. Turn on once per clone:
+#   git config core.hooksPath .githooks
+# Deliberately prints file names and line counts, never the matching text.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+status=0
+
+# Files that must never be tracked. Immich's .env only holds default values.
+files=$(git diff --cached --name-only --diff-filter=d |
+  grep -iE '(^|/)([^/]*\.env(\.[^/]*)?|categories\.json|CLAUDE\.local\.md|\.private-words|[^/]*\.sqlite)$|(^|/)(node_modules|\.cache)/' |
+  grep -vxF 'docker/immich-app/.env')
+if [ -n "$files" ]; then
+  echo "Private files are staged:" >&2
+  echo "$files" | head -20 | sed 's/^/  /' >&2
+  echo "Unstage them with: git restore --staged <file>" >&2
+  status=1
+fi
+
+# Phrases that must never be added to any file.
+if [ -f .private-words ]; then
+  words=$(mktemp) || exit 1
+  trap 'rm -f "$words"' EXIT
+  # Blank lines would match everything, and Windows line endings nothing.
+  tr -d '\r' < .private-words | grep -vE '^[[:space:]]*(#|$)' > "$words"
+  if [ -s "$words" ]; then
+    list=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=d)
+    while IFS= read -r file; do
+      [ -n "$file" ] || continue
+      count=$(git diff --cached --no-color --no-ext-diff -U0 -- ":(literal)$file" | grep '^+' | grep -v '^+++ ' | grep -ciF -f "$words")
+      if [ "$count" -gt 0 ] || printf '%s\n' "$file" | grep -qiF -f "$words"; then
+        echo "$file: $count added line(s) contain a phrase from .private-words" >&2
+        status=1
+      fi
+    done <<LIST
+$list
+LIST
+  fi
+else
+  echo "Note: no .private-words file, so only file names were checked." >&2
+fi
+
+[ "$status" -eq 0 ] || echo "Commit stopped." >&2
+exit "$status"

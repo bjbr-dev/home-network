@@ -3,3 +3,7 @@ docker/finance/finance.env
 docker/finance/node_modules/
 docker/finance/.cache/
 docker/finance/categories.json
+
+# Private notes for agents, and phrases the commit check blocks
+CLAUDE.local.md
+.private-words
