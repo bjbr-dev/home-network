@@ -1,7 +1,9 @@
+import { join } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { createApp } from './app.js';
 import { loadAccounts, shutdown } from './actual.js';
 import { withLoginBackoff } from './backoff.js';
+import { planFile } from './planFile.js';
 
 const env = {
   ACTUAL_SERVER_URL: process.env.ACTUAL_SERVER_URL ?? 'http://actualbudget:5006',
@@ -11,6 +13,7 @@ const env = {
   DATA_DIR: process.env.DATA_DIR ?? '/data',
 };
 const CONFIG_FILE = process.env.CONFIG_FILE ?? '/config/categories.json';
+const PLANS_DIR = process.env.PLANS_DIR ?? env.DATA_DIR;
 const PORT = Number(process.env.PORT ?? 3000);
 
 for (const key of ['ACTUAL_PASSWORD', 'ACTUAL_SYNC_ID']) {
@@ -27,6 +30,7 @@ const server = createApp({
   // Re-read on every refresh so mapping edits apply without a restart.
   loadConfig: async () => JSON.parse(await readFile(CONFIG_FILE, 'utf8')),
   bondRates,
+  plans: planFile(join(PLANS_DIR, 'mortgage-plan.json')),
   cacheMinutes: Number(process.env.CACHE_MINUTES ?? 10),
 });
 

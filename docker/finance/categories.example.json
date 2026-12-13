@@ -36,6 +36,13 @@
     "property": { "home": "Home", "mortgage": "Mortgage", "interestPayees": ["Mortgage interest"] },
     "cash": { "interestPayees": ["Interest"], "prizePayees": ["NS&I Winnings"] }
   },
+  "mortgage": {
+    "startRate": 2.5,
+    "fixedUntil": "2028-03",
+    "termYears": 30,
+    "freeOverpayment": 10,
+    "plan": { "rates": { "2028-03": 4.5 }, "overpayments": { "2027-06": 1000 } }
+  },
   "income": {
     "pay": { "My employer": ["EMPLOYER LTD"], "Old job": ["OLD JOB LTD"] },
     "payMinimum": 300,

@@ -118,6 +118,20 @@
   .accounts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
   .accounts h3 { font-size: 13px; margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
   .accounts table td { border: none; padding: 2px 0; }
+  input.num {
+    font: inherit; font-variant-numeric: tabular-nums; color: var(--ink); background: var(--page); text-align: right;
+    border: 1px solid var(--axis); border-radius: 6px; padding: 2px 6px; width: 96px;
+  }
+  input.num.rate { width: 64px; }
+  input.num.set { font-weight: 600; border-color: var(--ink-2); }
+  input.num::placeholder { color: var(--ink-2); opacity: 1; }
+  input.num[aria-invalid="true"] { border-color: var(--down); }
+  select { font: inherit; color: var(--ink); background: var(--page); border: 1px solid var(--axis); border-radius: 6px; padding: 2px 6px; }
+  .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px 24px; margin: 12px 0 16px; }
+  .fields label { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; color: var(--ink-2); font-size: 13px; }
+  .fields input.num, .fields select { width: 100%; max-width: 210px; font-size: 14px; }
+  #mortgage-table td { vertical-align: middle; }
+  .year-start td { border-top: 2px solid var(--axis); }
   .loading { opacity: 0.5; transition: opacity 0.2s; }
   .error { color: var(--down); }
   .spinner-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 120px 20px; color: var(--ink-2); }
@@ -149,6 +163,7 @@
     <div id="tabs" class="seg wrap" role="group" aria-label="View" hidden>
       <button type="button" data-set="tab" data-value="worth">Net worth</button>
       <button type="button" data-set="tab" data-value="returns" id="tab-returns">Returns</button>
+      <button type="button" data-set="tab" data-value="mortgage" id="tab-mortgage">Mortgage</button>
       <button type="button" data-set="tab" data-value="income" id="tab-income">Income</button>
       <button type="button" data-set="tab" data-value="bonds" id="tab-bonds">Premium Bonds</button>
     </div>
@@ -311,6 +326,78 @@
         <h2>Cash savings</h2>
         <div class="table-scroll"><table id="returns-cash-table"></table></div>
         <p class="muted">Not part of the investment totals.</p>
+      </section>
+    </div>
+
+    <div id="panel-mortgage" hidden>
+      <div id="mortgage-error" class="card error" role="alert" hidden></div>
+
+      <section class="card" aria-label="Mortgage summary">
+        <div class="hero">
+          <div>
+            <div class="stat-label">Owed now</div>
+            <div class="hero-value" id="mortgage-owed"></div>
+            <div class="delta muted" id="mortgage-owed-sub"></div>
+          </div>
+          <div>
+            <div class="stat-label">Principal paid so far</div>
+            <div class="stat-value" id="mortgage-principal"></div>
+            <div class="delta muted" id="mortgage-principal-sub"></div>
+          </div>
+          <div>
+            <div class="stat-label">Interest paid so far</div>
+            <div class="stat-value" id="mortgage-interest"></div>
+            <div class="delta muted" id="mortgage-interest-sub"></div>
+          </div>
+          <div>
+            <div class="stat-label">Monthly payment</div>
+            <div class="stat-value" id="mortgage-payment"></div>
+            <div class="delta muted" id="mortgage-payment-sub"></div>
+          </div>
+          <div>
+            <div class="stat-label">Paid off</div>
+            <div class="stat-value" id="mortgage-end"></div>
+            <div class="delta muted" id="mortgage-end-sub"></div>
+          </div>
+          <div>
+            <div class="stat-label">Saved by future overpayments</div>
+            <div class="stat-value" id="mortgage-saved"></div>
+            <div class="delta muted" id="mortgage-saved-sub"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Balance, principal and interest</h2>
+        <ul class="legend" id="mortgage-legend"></ul>
+        <div class="chart-wrap">
+          <svg id="mortgage-chart" role="img" aria-label="Loan balance, total principal paid and total interest paid"></svg>
+          <div class="tip" id="mortgage-tip"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Moving home</h2>
+        <p class="muted">A rough estimate. Fill in the month and the new home's price to add the move to the chart and table. Blank boxes use the figure shown in grey.</p>
+        <div class="fields" id="mortgage-move"></div>
+        <div class="table-scroll"><table id="mortgage-move-table"></table></div>
+        <p class="muted" id="mortgage-move-note">Stamp duty is for a main home in England that replaces your current one, at the rates from April 2025. The sale is assumed to pay off the old mortgage with no early repayment charge.</p>
+      </section>
+
+      <div class="filters">
+        <div class="seg" role="group" aria-label="Months">
+          <button type="button" data-set="mortgage" data-value="past">Past</button>
+          <button type="button" data-set="mortgage" data-value="next">Next 3 years</button>
+          <button type="button" data-set="mortgage" data-value="all">All to come</button>
+        </div>
+      </div>
+
+      <section class="card">
+        <h2>Month by month</h2>
+        <div class="fields" id="mortgage-regular"></div>
+        <div id="mortgage-allowances"></div>
+        <div class="table-scroll"><table id="mortgage-table"></table></div>
+        <p class="muted">Past months come from Actual. For later ones, type over the rate or the overpayment; changes save straight away. A rate carries on until the next one you set, and an overpayment is for that month only. Clear a box to undo it. The monthly payment is worked out again when the rate changes, over what's left of the term. Overpaying doesn't change it, so the mortgage ends sooner.</p>
       </section>
     </div>
 

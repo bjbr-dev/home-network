@@ -108,7 +108,7 @@ The Sync ID is in Actual under **Settings → Show advanced settings**.
 **2. Map accounts to categories**
 
 ```sh
-mkdir -p /volume1/docker-data/finance/cache /volume1/docker-data/finance/config
+mkdir -p /volume1/docker-data/finance/cache /volume1/docker-data/finance/config /volume1/docker-data/finance/plans
 ```
 Then create `/volume1/docker-data/finance/config/categories.json`, using [`docker/finance/categories.example.json`](docker/finance/categories.example.json) as the template. It lives outside the repo because it names real accounts. Account names must match Actual's exactly (case doesn't matter). Colours follow the order categories are listed in, so keep the order stable. Life events go in an `events` list (`{ "date": "2022-05", "label": "Bought house" }`); milestones are worked out automatically every `milestoneStep` pounds (default 100000). Accounts in `exclude` are left out entirely. A category marked `"counted": false` (unvested shares, say) is shown as a dashed line on top of the chart, and in the table and account list, but isn't part of any total, change, percentage or milestone. Any account that holds money but isn't listed shows up as **Other**, with a warning at the top of the page. The file is re-read on every refresh, so edits apply without a restart.
 
@@ -142,6 +142,15 @@ Each transaction is sorted by the first of these that applies:
 Anything else is listed at the top of the tab to be tagged. Moves between two investments cancel out in their category or the total; if the amounts differ, the difference is a return.
 
 Years are tax years, 6 April to 5 April. Money in and out is split exactly, but values are entered at month end, so growth from 1 to 5 April counts in the next year. A year's percentage is its returns ÷ the average balance, weighted by how long each payment was there (Modified Dietz over the whole year, not chained by month, because one valuation just after a big withdrawal can distort a chained figure). It's left out when it would mislead: under 3 months held, an average balance under 40% of the year's peak, or less than half of the money in accounts valued that year. The return per year since the start is an XIRR, worked out as Excel does, and is left out under a year held. Figures stop at the last month end with a valuation, so they can differ slightly from the Net worth tab.
+
+An optional `mortgage` block adds a **Mortgage** tab: what's been paid so far, and a month-by-month plan to edit. It reads the accounts named in `returns.property`, so it needs that too. Past months come from Actual, and later ones are worked out from the balance:
+- `startRate`: the interest rate at the start, as a yearly percentage.
+- `fixedUntil`: the first month after the fixed rate ends.
+- `termYears`: the full term from the first payment.
+- `freeOverpayment`: how much can be overpaid each calendar year of the fix without a charge, as a percentage of the balance at the start of that year (optional). Check it against the mortgage offer.
+- `plan`: expected `rates` and `overpayments` by month, in pounds, to start from (optional). It's only used until something is changed on the page.
+
+On the page you can set the rate from any month, an overpayment for any month or every month, and a rough plan for moving home: the sale pays off the mortgage, and the new one covers the new price, stamp duty (England, main home) and fees less what's left. Interest is the balance × the rate ÷ 12, and the payment is worked out again only when the rate changes. Changes save to `/volume1/docker-data/finance/plans/mortgage-plan.json`, so every device sees them. That's the only thing the app saves. As the page has no login, anyone on the LAN can change the plan. To start again from the config, delete that file and press **Refresh**.
 
 An optional `income` block adds an **Income** tab: earned income before tax, by type, source and tax year. It needs the `returns` block too, as it reads investments the same way. Gifts, refunds, tax relief and growth that hasn't been sold aren't income. Names map to lists of payees, as `{ "Name to show": ["PAYEE"] }`:
 - `pay`: employers. Put the payslip's gross pay in the salary payment's note in Actual, like `#gross3000.00`, and the rest is counted as tax. Without it, the payment counts after tax. Once a job has one note, later payments without it are listed at the top of the tab.

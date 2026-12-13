@@ -2,6 +2,7 @@
 import { renderBonds } from './bonds.js';
 import { renderReturns } from './returns.js';
 import { renderIncome } from './income.js';
+import { renderMortgage } from './mortgage.js';
 
 const SLOTS = ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6', '--s7', '--s8'];
 const DARK_LABEL_SLOTS = new Set(['--s4']); // yellow fill takes near-black text
@@ -18,7 +19,7 @@ const monthLabel = (m, style = 'short') =>
   new Date(`${m}-01T00:00:00`).toLocaleDateString('en-GB', { month: style, year: 'numeric' });
 
 // View settings, remembered per browser.
-const DEFAULTS = { range: '36', scope: 'all', mode: 'value', chart: 'bars', events: 'on', milestones: 'off', tab: 'worth', bonds: 'draws', returns: 'running', returnsScope: 'All investments', income: 'yearly' };
+const DEFAULTS = { range: '36', scope: 'all', mode: 'value', chart: 'bars', events: 'on', milestones: 'off', tab: 'worth', bonds: 'draws', returns: 'running', returnsScope: 'All investments', income: 'yearly', mortgage: 'next' };
 const view = Object.fromEntries(Object.entries(DEFAULTS).map(([k, v]) => [k, stored(k) ?? v]));
 
 let report = null;
@@ -574,6 +575,7 @@ function renderAccounts() {
 /** The tab in view. The others only exist when the config sets them up. */
 function currentTab() {
   if (view.tab === 'returns' && report?.returns) return 'returns';
+  if (view.tab === 'mortgage' && report?.mortgage) return 'mortgage';
   if (view.tab === 'income' && report?.income) return 'income';
   return view.tab === 'bonds' && report?.premiumBonds ? 'bonds' : 'worth';
 }
@@ -590,17 +592,30 @@ function renderView() {
   syncControls();
   // Charts measure their width, so show the panel before drawing in it.
   const tab = currentTab();
-  $('tabs').hidden = !report.premiumBonds && !report.returns && !report.income;
+  $('tabs').hidden = !report.premiumBonds && !report.returns && !report.income && !report.mortgage;
   $('tab-returns').hidden = !report.returns;
+  $('tab-mortgage').hidden = !report.mortgage;
   $('tab-income').hidden = !report.income;
   $('tab-bonds').hidden = !report.premiumBonds;
   $('panel-worth').hidden = tab !== 'worth';
   $('panel-returns').hidden = tab !== 'returns';
+  $('panel-mortgage').hidden = tab !== 'mortgage';
   $('panel-income').hidden = tab !== 'income';
   $('panel-bonds').hidden = tab !== 'bonds';
   if (tab === 'returns') {
     renderReturns(report.returns, view, {
       $, el, svg, money, signedMoney, pct, monthLabel, setDelta, niceStep, placeTip, colour, setView,
+    });
+    return;
+  }
+  if (tab === 'mortgage') {
+    renderMortgage(report.mortgage, view, {
+      $, el, svg, money, monthLabel, niceStep, placeTip,
+      // The server sends back the new figures, worked out from the new plan.
+      update: (mortgage) => {
+        report.mortgage = mortgage;
+        if (currentTab() === 'mortgage') renderView();
+      },
     });
     return;
   }
