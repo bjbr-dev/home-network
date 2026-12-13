@@ -2,38 +2,52 @@
 # Stops private data reaching this public repo. Turn on once per clone:
 #   git config core.hooksPath .githooks
 # Deliberately prints file names and line counts, never the matching text.
+# If any step fails, the commit stops: a broken check must not look clean.
 cd "$(git rev-parse --show-toplevel)" || exit 1
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
 status=0
+broken() { echo "The private data check failed to run ($1). Commit stopped." >&2; exit 1; }
+
+git -c core.quotePath=false diff --cached --name-only --diff-filter=d > "$tmp/files" || broken "git"
 
 # Files that must never be tracked. Immich's .env only holds default values.
-files=$(git diff --cached --name-only --diff-filter=d |
-  grep -iE '(^|/)([^/]*\.env(\.[^/]*)?|categories\.json|CLAUDE\.local\.md|\.private-words|[^/]*\.sqlite)$|(^|/)(node_modules|\.cache)/' |
-  grep -vxF 'docker/immich-app/.env')
-if [ -n "$files" ]; then
+awk '
+  $0 == "docker/immich-app/.env" { next }
+  { f = tolower($0); n = f; sub(/.*\//, "", n) }
+  n ~ /\.env(\.|$)/ || n == "categories.json" || n == "claude.local.md" || n == ".private-words" ||
+  n ~ /\.sqlite$/ || f ~ /(^|\/)(node_modules|\.cache)\// { print }
+' "$tmp/files" > "$tmp/private" || broken "file names"
+if [ -s "$tmp/private" ]; then
   echo "Private files are staged:" >&2
-  echo "$files" | head -20 | sed 's/^/  /' >&2
+  head -20 "$tmp/private" | sed 's/^/  /' >&2
   echo "Unstage them with: git restore --staged <file>" >&2
   status=1
 fi
 
-# Phrases that must never be added to any file.
+# Phrases that must never be added to any file, or used in a file name.
+# awk rather than grep -iF, which crashes on longer lists in Git for Windows.
 if [ -f .private-words ]; then
-  words=$(mktemp) || exit 1
-  trap 'rm -f "$words"' EXIT
-  # Blank lines would match everything, and Windows line endings nothing.
-  tr -d '\r' < .private-words | grep -vE '^[[:space:]]*(#|$)' > "$words"
-  if [ -s "$words" ]; then
-    list=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=d)
-    while IFS= read -r file; do
-      [ -n "$file" ] || continue
-      count=$(git diff --cached --no-color --no-ext-diff -U0 -- ":(literal)$file" | grep '^+' | grep -v '^+++ ' | grep -ciF -f "$words")
-      if [ "$count" -gt 0 ] || printf '%s\n' "$file" | grep -qiF -f "$words"; then
-        echo "$file: $count added line(s) contain a phrase from .private-words" >&2
-        status=1
-      fi
-    done <<LIST
-$list
-LIST
+  git -c core.quotePath=false diff --cached --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ -U0 --diff-filter=d > "$tmp/diff" || broken "git"
+  awk '
+    FNR == 1 { part++ }
+    { sub(/\r$/, "") }
+    part == 1 { if ($0 !~ /^[ \t]*(#|$)/) words[++n] = tolower($0); next }
+    part == 2 { if (has($0)) hits[$0]++; next }
+    /^diff --git / { header = 1; next }
+    /^@@ / { header = 0; next }
+    header && /^\+\+\+ / { file = substr($0, 5); sub(/^b\//, "", file); sub(/\t$/, "", file); next }
+    !header && /^\+/ && has(substr($0, 2)) { hits[file]++ }
+    function has(text,   i) {
+      text = tolower(text)
+      for (i = 1; i <= n; i++) if (index(text, words[i])) return 1
+      return 0
+    }
+    END { for (f in hits) print f ": " hits[f] " match(es) for .private-words" }
+  ' .private-words "$tmp/files" "$tmp/diff" > "$tmp/hits" || broken "phrases"
+  if [ -s "$tmp/hits" ]; then
+    cat "$tmp/hits" >&2
+    status=1
   fi
 else
   echo "Note: no .private-words file, so only file names were checked." >&2
