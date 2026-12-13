@@ -32,10 +32,10 @@ export const longDate = (date) =>
 
 export function renderReturns(data, view, h) {
   const { $, el, signedMoney } = h;
-  const groups = [data.total, ...data.categories];
+  const groups = [data.total, data.withoutProperty, ...data.categories].filter(Boolean);
   const scope = groups.find((g) => g.name === view.returnsScope) ?? data.total;
   // Colour follows the category, as everywhere else.
-  const colour = scope === data.total ? 'var(--s1)' : h.colour(scope.name);
+  const colour = scope === data.total || scope === data.withoutProperty ? 'var(--s1)' : h.colour(scope.name);
 
   $('returns-scopes').replaceChildren(...groups.map((g) => {
     const b = el('button', { type: 'button', 'aria-pressed': String(g === scope) }, g.name);
@@ -70,20 +70,23 @@ export function renderReturns(data, view, h) {
   if (yearly) renderYears(scope, colour, h);
   else renderRunning(scope, colour, h);
 
-  renderYearTable(scope, h);
+  renderYearTable(data, scope, h);
   renderAccountTable(data, h);
   renderMatrix(data, h);
   renderAllowance(data.allowance, h);
-  renderProperty(data.property, h);
+  renderProperty(scope.name === data.propertyCategory ? data.property : null, h);
   renderCash(data.cash, h);
 }
+
+// With a home, the charges include its mortgage interest.
+const hasHome = (data, s) => Boolean(data.propertyCategory) && (s === data.total || s.name === data.propertyCategory);
 
 function renderSummary(data, s, h) {
   const { $, money, signedMoney, pct } = h;
   const year = s.years.at(-1);
   const putIn = s.value - s.returns;
   $('returns-total').textContent = signedMoney(s.returns);
-  h.setDelta($('returns-total-sub'), 0, `To ${longDate(data.asOf)}, after charges`);
+  h.setDelta($('returns-total-sub'), 0, `To ${longDate(data.asOf)}, after ${hasHome(data, s) ? 'costs' : 'charges'}`);
   $('returns-value').textContent = money(s.value);
   $('returns-putin').textContent = money(putIn);
   let putInNote = '\u00a0'; // keeps the figures lined up
@@ -98,8 +101,11 @@ function renderSummary(data, s, h) {
   if (s.perYear.pct === null) rateNote = WHY[s.perYear.why] ?? 'Nothing held';
   else if (s.perYear.estimated) rateNote = 'Since the start, part estimated';
   $('returns-rate-sub').textContent = rateNote;
+  $('returns-charges-label').textContent = hasHome(data, s) ? 'Costs' : 'Charges';
   $('returns-charges').textContent = s.charges ? money(-s.charges) : '—';
-  $('returns-charges-sub').textContent = s.charges ? 'Already taken off the returns' : 'None recorded';
+  let costs = 'None recorded';
+  if (s.charges) costs = hasHome(data, s) ? 'Including mortgage interest' : 'Already taken off the returns';
+  $('returns-charges-sub').textContent = costs;
 }
 
 export function legendItem(text, colour, { el }) {
@@ -295,7 +301,7 @@ function rateCell(s, { el, pct }) {
   return el('td', { class: 'total' }, `${pct.format(rate)} a year${estimated ? ' (est.)' : ''}`);
 }
 
-function renderYearTable(scope, h) {
+function renderYearTable(data, scope, h) {
   const { $, el } = h;
   const years = scope.years.filter((y) => y.held);
   const columns = FLOW_COLUMNS.filter(([key]) => years.some((y) => y[key] !== 0));
@@ -316,13 +322,14 @@ function renderYearTable(scope, h) {
   const total = el('tr');
   total.append(el('td', { class: 'total' }, 'All years'), ...cells(scope), rateCell(scope, h));
   tbody.append(total);
-  const titles = ['Tax year', ...columns.map(([, t]) => t), 'Returns', ...(charges ? ['Of which charges'] : []), 'Return'];
+  const titles = ['Tax year', ...columns.map(([, t]) => t), 'Returns', ...(charges ? [hasHome(data, scope) ? 'Of which costs' : 'Of which charges'] : []), 'Return'];
   $('returns-years').replaceChildren(headRow(titles, h), tbody);
 }
 
-/** Calls row(summary, isCategory) for the total, then each category and its accounts. */
+/** Calls row(summary, isGroup) for the total, with and without property, then each category and its accounts. */
 function eachRow(data, row) {
   row(data.total, true);
+  if (data.withoutProperty) row(data.withoutProperty, true);
   for (const c of data.categories) {
     row(c, true);
     for (const a of data.accounts.filter((x) => x.category === c.name).sort((x, y) => y.value - x.value)) row(a, false);
@@ -331,7 +338,7 @@ function eachRow(data, row) {
 
 function nameCell(s, isGroup, data, h) {
   const td = h.el('td', { class: isGroup ? 'total' : 'indent' });
-  if (isGroup && s !== data.total) {
+  if (isGroup && s !== data.total && s !== data.withoutProperty) {
     const key = h.el('span', { class: 'key inline' });
     key.style.background = h.colour(s.name);
     td.append(key);
@@ -355,7 +362,7 @@ function renderAccountTable(data, h) {
     tbody.append(tr);
   });
   $('returns-accounts').replaceChildren(
-    headRow(['Account', 'Starting value', 'Money in or out', 'Moved', 'Returns', 'Of which charges', 'Value'], h),
+    headRow(['Account', 'Starting value', 'Money in or out', 'Moved', 'Returns', data.propertyCategory ? 'Of which costs' : 'Of which charges', 'Value'], h),
     tbody,
   );
   $('returns-notes').replaceChildren(...data.accounts.filter((a) => a.note)
@@ -436,7 +443,7 @@ function renderProperty(property, h) {
     tbody.append(tr);
   }
   $('returns-property-table').replaceChildren(tbody);
-  $('returns-property-note').textContent = `Equity is ${money(property.value)} less ${money(property.owed)} still owed. Not part of the investment totals.`;
+  $('returns-property-note').textContent = `Equity is ${money(property.value)} less ${money(property.owed)} still owed. Returns are the growth less the mortgage interest. Repairs, insurance and the rent you save aren't counted.`;
 }
 
 function renderCash(cash, h) {

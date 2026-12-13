@@ -130,8 +130,8 @@ An optional `returns` block adds a **Returns** tab, which splits each investment
 - `poundsOnly`: accounts to show without percentages, such as vested shares sold soon after they arrive.
 - `estimatedUntil`: for accounts whose early values were worked back from later ones, the last estimated month. Those years are marked "est.".
 - `notes`: text to show under the account table, by account.
-- `property`: the `home` and `mortgage` accounts and the mortgage's `interestPayees`. Shown separately from the investment totals.
-- `cash`: the `interestPayees` and `prizePayees` to total for every other account. Also shown separately.
+- `property`: the `home` and `mortgage` accounts and the mortgage's `interestPayees`. The home counts in **All investments** as its equity: the deposit and mortgage payments are money put in, and the returns are its growth less the mortgage interest. **All except property** gives the total without it. Leave its category out of `categories` above. This doesn't affect the FIRE number, which only follows `"fire": true`.
+- `cash`: the `interestPayees` and `prizePayees` to total for every other account. Shown separately from the investment totals.
 
 Each transaction is sorted by the first of these that applies:
 1. The payee `Starting Balance` is the starting value, never new money.

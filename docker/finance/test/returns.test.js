@@ -298,6 +298,49 @@ test('home equity is deposit + payments - interest + growth', () => {
   assert.deepEqual(r.unknown.map((u) => [u.account, u.amount]), [['Mortgage', -1_00]]);
 });
 
+const homeAndPension = (homePayee = 'Purchase', extra = {}) => build([
+  account('New pension', [
+    tx('2023-01-01', 100, 'Employer', '#contribution'),
+    tx('2024-12-31', 10, 'Investment Returns'),
+    tx('2024-12-31', -2, 'Admin', '#charge'),
+  ]),
+  account('Home', [tx('2023-01-01', 300, homePayee), tx('2024-06-30', 20, 'Investment Returns')]),
+  account('Mortgage', [
+    tx('2023-01-01', -250, 'Starting Balance'),
+    fromBank('2024-02-01', 10),
+    tx('2024-02-01', -4, 'Lender Interest'),
+  ]),
+], { property: { home: 'Home', mortgage: 'Mortgage', interestPayees: ['Lender Interest'] }, ...extra });
+
+test('a home counts in the total as its equity, with mortgage interest as a cost', () => {
+  const r = homeAndPension();
+  const home = named(r, 'Home');
+  assert.deepEqual([home.own, home.returns, home.charges, home.value], [60_00, 16_00, -4_00, 76_00]);
+  assert.equal(home.value, r.property.equity);
+  assert.equal(named(r, 'Property').returns, 16_00);
+  assert.deepEqual([r.total.returns, r.total.charges, r.total.value], [24_00, -6_00, 184_00]);
+  assert.equal(r.propertyCategory, 'Property');
+  assertBalances(r);
+});
+
+test('the investments are also totalled without the home', () => {
+  const { withoutProperty } = homeAndPension();
+  assert.equal(withoutProperty.name, 'All except property');
+  assert.deepEqual([withoutProperty.returns, withoutProperty.charges, withoutProperty.value], [8_00, -2_00, 108_00]);
+  assert.equal(build([account('GIA', [tx('2024-12-31', 1, 'Investment Returns')])]).withoutProperty, null);
+});
+
+test('a home already owned at the start is a starting value, not money put in', () => {
+  const home = named(homeAndPension('Starting Balance'), 'Home');
+  assert.deepEqual([home.opening, home.own, home.returns], [50_00, 10_00, 16_00]);
+});
+
+test('a home already listed as an investment is only counted once', () => {
+  const r = homeAndPension('Starting Balance', { categories: ['Property', 'Pension'] });
+  assert.equal(r.withoutProperty, null);
+  assert.equal(r.accounts.filter((a) => a.name === 'Home').length, 1);
+});
+
 test('cash interest and prizes count in any account outside the investments', () => {
   const r = build([
     account('GIA', [tx('2024-01-31', 5, 'Interest'), tx('2024-12-31', 1, 'Investment Returns')]),

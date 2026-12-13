@@ -335,6 +335,52 @@ function buildProperty(accounts, config, asOf) {
 }
 
 /**
+ * The home and its mortgage as one holding, worth the equity, so it can sit
+ * beside the investments: the deposit and mortgage payments are money put in,
+ * and mortgage interest is a charge. Kept out of sortTransactions because
+ * growth in a home isn't income. Null if there's no home to add, or it's
+ * already one of the investments.
+ */
+function propertyHolding(included, byAccountId, fullConfig, today) {
+  const config = fullConfig.returns.property;
+  const find = (name) => included.find((a) => norm(a.name) === norm(name));
+  const home = config && find(config.home);
+  if (!home || byAccountId.has(home.id)) return null;
+  const mortgage = config.mortgage ? find(config.mortgage) : null;
+  const category = fullConfig.categories.find((c) => (c.accounts ?? []).some((a) => norm(a) === norm(home.name)));
+  const holding = {
+    name: home.name,
+    category: category?.name ?? 'Property',
+    closed: Boolean(home.closed),
+    accounts: mortgage ? [home, mortgage] : [home],
+  };
+  const interestPayees = new Set((config.interestPayees ?? []).map(norm));
+  const homeItems = flatten(home.transactions, today);
+  // A loan taken out to buy the home nets off its price, leaving the deposit.
+  // If the home was already owned, the loan is part of the starting value too.
+  const bought = homeItems.some((t) => norm(t.payee) === 'purchase');
+  const homeKind = (t) => {
+    const payee = norm(t.payee);
+    if (payee === 'starting balance') return 'opening';
+    if (payee === 'purchase') return 'own';
+    if (GROWTH_PAYEES.has(payee)) return 'growth';
+    return t.amount === 0 ? 'internal' : 'unknown';
+  };
+  const loanKind = (t) => {
+    const payee = norm(t.payee);
+    if (payee === 'starting balance') return bought ? 'own' : 'opening';
+    if (interestPayees.has(payee)) return 'charge';
+    if (t.amount === 0) return 'internal';
+    return t.amount > 0 ? 'own' : 'unknown';
+  };
+  const items = [
+    ...homeItems.map((t) => ({ ...t, holding, kind: homeKind(t) })),
+    ...(mortgage ? flatten(mortgage.transactions, today).map((t) => ({ ...t, holding, kind: loanKind(t) })) : []),
+  ];
+  return { holding, items };
+}
+
+/**
  * Every transaction in the investments, up to `today`, with what it is. Shared
  * with the Income tab, so both read a transaction the same way.
  */
@@ -378,14 +424,20 @@ export function sortTransactions(accounts, fullConfig, today) {
  *             include and how to read it (see the README)
  * today:      "YYYY-MM-DD"
  *
- * Returns null when none of the categories holds anything.
+ * `total` includes the home, if there is one, and `withoutProperty` is the same
+ * without it (null if there isn't). Returns null when none of the categories
+ * holds anything.
  */
 export function buildReturns(accounts, fullConfig, today) {
   const config = fullConfig.returns;
-  const { included, holdings, byAccountId, all } = sortTransactions(accounts, fullConfig, today);
-  if (all.length === 0) return null;
+  const { included, holdings: investments, byAccountId, all: invested } = sortTransactions(accounts, fullConfig, today);
+  if (invested.length === 0) return null;
 
-  const asOf = lastValuation(all, today);
+  // Homes are valued less often, so the investments decide the date.
+  const asOf = lastValuation(invested, today);
+  const home = propertyHolding(included, byAccountId, fullConfig, today);
+  const holdings = home ? [...investments, home.holding] : investments;
+  const all = home ? [...invested, ...home.items] : invested;
   const firstOf = (list) => list.map((x) => x.date).reduce((a, b) => (a < b ? a : b));
   const growth = all.filter((x) => x.kind === 'growth');
   // Start at the first year with returns: before that there's only a starting value.
@@ -398,27 +450,28 @@ export function buildReturns(accounts, fullConfig, today) {
   const cashItems = included.filter((a) => !byAccountId.has(a.id)).flatMap((a) => flatten(a.transactions, asOf));
   const cashIn = (payees, year) =>
     sum(cashItems.filter((t) => payees.has(norm(t.payee)) && within(t.date, year)));
-  const property = config.property ? buildProperty(accounts, config.property, asOf) : null;
+  const property = config.property ? buildProperty(included, config.property, asOf) : null;
 
   return {
     asOf,
     years: years.map((y) => y.year),
     total: summarise('All investments', holdings, all, shared),
-    categories: fullConfig.categories
-      .map((c) => c.name)
+    withoutProperty: home ? summarise(`All except ${home.holding.category.toLowerCase()}`, investments, all, shared) : null,
+    propertyCategory: home?.holding.category ?? null,
+    categories: [...new Set([...fullConfig.categories.map((c) => c.name), ...holdings.map((h) => h.category)])]
       .filter((c) => holdings.some((h) => h.category === c))
       .map((c) => summarise(c, holdings.filter((h) => h.category === c), all, shared)),
     accounts: holdings.map((h) => {
       const { series, ...rest } = summarise(h.name, [h], all, shared); // the chart only shows groups
       return { ...rest, category: h.category, closed: h.closed, note: config.notes?.[h.name] ?? null };
     }),
-    allowance: config.allowance ? buildAllowance(all, config, today) : null,
+    allowance: config.allowance ? buildAllowance(invested, config, today) : null,
     property,
     cash: config.cash
       ? years.map((year) => ({ year: year.year, interest: cashIn(interestPayees, year), prizes: cashIn(prizePayees, year) }))
       : null,
     unknown: [
-      ...all.filter((x) => x.kind === 'unknown').map((x) => ({ ...x, account: x.holding.name })),
+      ...invested.filter((x) => x.kind === 'unknown').map((x) => ({ ...x, account: x.holding.name })),
       ...(property?.unknown ?? []),
     ].map(({ date, account, amount, payee, notes }) => ({ date, account, amount, payee, notes })),
   };

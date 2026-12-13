@@ -114,8 +114,6 @@
   th.left { text-align: left; }
   td.indent { padding-left: 28px; }
   .key.inline { display: inline-block; margin-right: 8px; }
-  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 16px; align-items: start; }
-  .pair .card { min-width: 0; }
   :is(#returns-unknown, #income-missing, #income-unknown) ul { margin: 8px 0 0; padding-left: 20px; }
   .accounts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
   .accounts h3 { font-size: 13px; margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
@@ -259,7 +257,7 @@
             <div class="delta muted" id="returns-rate-sub"></div>
           </div>
           <div>
-            <div class="stat-label">Charges</div>
+            <div class="stat-label" id="returns-charges-label">Charges</div>
             <div class="stat-value" id="returns-charges"></div>
             <div class="delta muted" id="returns-charges-sub"></div>
           </div>
@@ -278,6 +276,15 @@
       <section class="card">
         <h2 id="returns-years-title"></h2>
         <div class="table-scroll"><table id="returns-years"></table></div>
+      </section>
+
+      <section class="card" id="returns-property">
+        <h2 id="returns-property-title"></h2>
+        <div class="stat-label">Growth in value</div>
+        <div class="stat-value" id="returns-property-growth"></div>
+        <div class="delta muted" id="returns-property-growth-sub"></div>
+        <div class="table-scroll"><table id="returns-property-table"></table></div>
+        <p class="muted" id="returns-property-note"></p>
       </section>
 
       <section class="card">
@@ -300,21 +307,11 @@
         <p class="muted">Counts payments up to today. Moves between these accounts don't use the allowance, and taking money out doesn't give any back.</p>
       </section>
 
-      <div class="pair">
-        <section class="card" id="returns-property">
-          <h2 id="returns-property-title"></h2>
-          <div class="stat-label">Growth in value</div>
-          <div class="stat-value" id="returns-property-growth"></div>
-          <div class="delta muted" id="returns-property-growth-sub"></div>
-          <div class="table-scroll"><table id="returns-property-table"></table></div>
-          <p class="muted" id="returns-property-note"></p>
-        </section>
-        <section class="card" id="returns-cash">
-          <h2>Cash savings</h2>
-          <div class="table-scroll"><table id="returns-cash-table"></table></div>
-          <p class="muted">Not part of the investment totals.</p>
-        </section>
-      </div>
+      <section class="card" id="returns-cash">
+        <h2>Cash savings</h2>
+        <div class="table-scroll"><table id="returns-cash-table"></table></div>
+        <p class="muted">Not part of the investment totals.</p>
+      </section>
     </div>
 
     <div id="panel-income" hidden>
