@@ -8,7 +8,7 @@ Documentation for my home lab: NAS-hosted Docker services and Home Assistant.
 UGREEN DXP4800 Pro (NAS) — UGOS Pro, storage + Docker
 ├── Caddy         — reverse proxy
 ├── ActualBudget  — personal finance
-├── Net worth     — dashboard over ActualBudget
+├── Finance       — dashboard over ActualBudget
 ├── Immich        — photo/video backup
 └── ...
 
@@ -88,15 +88,15 @@ nslookup budget.home.bjbr.me
 
 It should return `192.168.0.5`.
 
-## Setting Up Net Worth
+## Setting Up Finance
 
-`docker/networth` is a small read-only dashboard that groups ActualBudget's account balances into categories (Property, Pension, ISA, Cash, …) and shows them month by month: a stacked chart, a sortable monthly table with monthly and annual change, and a FIRE number (the sum of the categories marked `"fire": true`). It reads the budget through the official `@actual-app/api` package and never writes to it.
+`docker/finance` is a small read-only dashboard over ActualBudget. Its **Net worth** tab groups account balances into categories (Property, Pension, ISA, Cash, …) and shows them month by month: a stacked chart, a sortable monthly table with monthly and annual change, and a FIRE number (the sum of the categories marked `"fire": true`). It reads the budget through the official `@actual-app/api` package and never writes to it.
 
 The chart can show stacked bars or stacked lines, in pounds or as a percentage of the total (useful for the investment mix), for all accounts or just the FIRE categories. Life events from `categories.json` and every £100k milestone are marked on the chart, and listed in the table.
 
 **1. Add the Actual credentials as a local secret**
 
-Create `docker/networth/networth.env` (gitignored, like Caddy's `cloudflare.env`):
+Create `docker/finance/finance.env` (gitignored, like Caddy's `cloudflare.env`):
 ```
 ACTUAL_PASSWORD=your-actual-server-password
 ACTUAL_SYNC_ID=your-sync-id
@@ -108,9 +108,9 @@ The Sync ID is in Actual under **Settings → Show advanced settings**.
 **2. Map accounts to categories**
 
 ```sh
-mkdir -p /volume1/docker-data/networth/cache /volume1/docker-data/networth/config
+mkdir -p /volume1/docker-data/finance/cache /volume1/docker-data/finance/config
 ```
-Then create `/volume1/docker-data/networth/config/categories.json`, using [`docker/networth/categories.example.json`](docker/networth/categories.example.json) as the template. It lives outside the repo because it names real accounts. Account names must match Actual's exactly (case doesn't matter). Colours follow the order categories are listed in, so keep the order stable. Life events go in an `events` list (`{ "date": "2022-05", "label": "Bought house" }`); milestones are worked out automatically every `milestoneStep` pounds (default 100000). Accounts in `exclude` are left out entirely. A category marked `"counted": false` (unvested shares, say) is shown as a dashed line on top of the chart, and in the table and account list, but isn't part of any total, change, percentage or milestone. Any account that holds money but isn't listed shows up as **Other**, with a warning at the top of the page. The file is re-read on every refresh, so edits apply without a restart.
+Then create `/volume1/docker-data/finance/config/categories.json`, using [`docker/finance/categories.example.json`](docker/finance/categories.example.json) as the template. It lives outside the repo because it names real accounts. Account names must match Actual's exactly (case doesn't matter). Colours follow the order categories are listed in, so keep the order stable. Life events go in an `events` list (`{ "date": "2022-05", "label": "Bought house" }`); milestones are worked out automatically every `milestoneStep` pounds (default 100000). Accounts in `exclude` are left out entirely. A category marked `"counted": false` (unvested shares, say) is shown as a dashed line on top of the chart, and in the table and account list, but isn't part of any total, change, percentage or milestone. Any account that holds money but isn't listed shows up as **Other**, with a warning at the top of the page. The file is re-read on every refresh, so edits apply without a restart.
 
 An optional `premiumBonds` block adds a **Premium Bonds** tab, which compares the prizes won in each draw with what average luck would give (Bonds in the draw × prize rate ÷ 12):
 - `accounts`: the Actual accounts holding the Bonds.
@@ -118,7 +118,7 @@ An optional `premiumBonds` block adds a **Premium Bonds** tab, which compares th
 - `from`: the first draw to show (optional).
 - `receivedDates`: for deposits that reached NS&I after a month end, the date in Actual mapped to the date NS&I got it (optional).
 
-Deposits enter the draw after a whole calendar month and reinvested prizes enter the next one, as NS&I's rules say. Prize rates are in [`docker/networth/data/premium-bond-rates.json`](docker/networth/data/premium-bond-rates.json), from [NS&I's rate history](https://www.nsandi.com/historical-interest-rates). When NS&I changes the rate, add a line and rebuild.
+Deposits enter the draw after a whole calendar month and reinvested prizes enter the next one, as NS&I's rules say. Prize rates are in [`docker/finance/data/premium-bond-rates.json`](docker/finance/data/premium-bond-rates.json), from [NS&I's rate history](https://www.nsandi.com/historical-interest-rates). When NS&I changes the rate, add a line and rebuild.
 
 An optional `returns` block adds a **Returns** tab, which splits each investment's value into money put in and returns, by account, category and tax year:
 - `categories`: the categories that count as investments.
@@ -159,27 +159,27 @@ Pension payments through work come from the `payrollPayees` in the `returns` blo
 **3. Deploy**
 
 ```sh
-cd docker/networth && docker compose up -d --build
+cd docker/finance && docker compose up -d --build
 ```
 
-The page is at `https://networth.home.bjbr.me`. Figures are cached for 10 minutes (`CACHE_MINUTES` in `networth.env` changes this); the **Refresh** button forces a sync with Actual. `@actual-app/api` is pinned in `package.json` and `package-lock.json`. Keep it close to the Actual server's version: when `actual-server:latest` moves to a new release, bump it with `npm install @actual-app/api@<version>` and commit the lockfile. A sync error after an Actual update usually means it's due.
+The page is at `https://finance.home.bjbr.me`. Figures are cached for 10 minutes (`CACHE_MINUTES` in `finance.env` changes this); the **Refresh** button forces a sync with Actual. `@actual-app/api` is pinned in `package.json` and `package-lock.json`. Keep it close to the Actual server's version: when `actual-server:latest` moves to a new release, bump it with `npm install @actual-app/api@<version>` and commit the lockfile. A sync error after an Actual update usually means it's due.
 
-If Actual rejects the login, the page shows the error and doesn't try again for 5 minutes (**Refresh** included), because too many failed logins make Actual return `too-many-requests`. After correcting the password in `networth.env`, run `docker compose up -d --force-recreate` to apply it and retry straight away.
+If Actual rejects the login, the page shows the error and doesn't try again for 5 minutes (**Refresh** included), because too many failed logins make Actual return `too-many-requests`. After correcting the password in `finance.env`, run `docker compose up -d --force-recreate` to apply it and retry straight away.
 
 Unlike Actual itself, the page has no login. It's only reachable on the LAN, but anyone on the network can see it.
 
-To run the tests: `cd docker/networth && node --test` (Node 22+, no dependencies needed).
+To run the tests: `cd docker/finance && node --test` (Node 22+, no dependencies needed).
 
 **Running locally**
 
 To work on the page against real data from another machine on the LAN:
 
 ```sh
-cd docker/networth
+cd docker/finance
 npm install
 ```
 
-Create `networth.env` there (gitignored) and copy in your `categories.json` (also gitignored):
+Create `finance.env` there (gitignored) and copy in your `categories.json` (also gitignored):
 ```
 ACTUAL_SERVER_URL=https://budget.home.bjbr.me
 ACTUAL_PASSWORD='your-password'
@@ -255,7 +255,7 @@ Both use the `alpine/git` image to pull (so git doesn't need to be installed on 
 |-----------------|--------------|------|--------|
 | UGREEN NAS | 192.168.0.5 | — | — |
 | ActualBudget | 192.168.0.5 | 5006 | `budget.home.bjbr.me` |
-| Net worth | 192.168.0.5 | 3000 | `networth.home.bjbr.me` |
+| Finance | 192.168.0.5 | 3000 | `finance.home.bjbr.me` |
 | Immich | 192.168.0.5 | 2283 | `photos.home.bjbr.me` |
 | Home Assistant (Pi) | 192.168.0.6 | 8123 | — |
 | AdGuard (on HA Pi) | 192.168.0.6 | 3000 | `adguard.home.bjbr.me` |

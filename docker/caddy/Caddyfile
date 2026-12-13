@@ -9,8 +9,8 @@ budget.home.bjbr.me {
 	reverse_proxy actualbudget:5006
 }
 
-networth.home.bjbr.me {
-	reverse_proxy networth:3000
+finance.home.bjbr.me {
+	reverse_proxy finance:3000
 }
 
 photos.home.bjbr.me {

@@ -1,4 +1,4 @@
-// Renders the net worth report from /api/networth. No dependencies.
+// Renders the report from /api/report. No dependencies.
 import { renderBonds } from './bonds.js';
 import { renderReturns } from './returns.js';
 import { renderIncome } from './income.js';
@@ -24,10 +24,10 @@ const view = Object.fromEntries(Object.entries(DEFAULTS).map(([k, v]) => [k, sto
 let report = null;
 
 function stored(key) {
-  try { return localStorage.getItem(`networth:${key}`); } catch { return null; }
+  try { return localStorage.getItem(`finance:${key}`); } catch { return null; }
 }
 function store(key, value) {
-  try { localStorage.setItem(`networth:${key}`, value); } catch { /* ignore */ }
+  try { localStorage.setItem(`finance:${key}`, value); } catch { /* ignore */ }
 }
 
 function el(tag, attrs = {}, text) {
@@ -637,7 +637,7 @@ async function load(force = false) {
   if (!report) $('error').hidden = true;
   $('content').classList.add('loading');
   try {
-    const res = await fetch(`/api/networth${force ? '?refresh' : ''}`);
+    const res = await fetch(`/api/report${force ? '?refresh' : ''}`);
     const body = await res.json();
     if (!res.ok) throw new Error(body.error ?? res.statusText);
     report = body;

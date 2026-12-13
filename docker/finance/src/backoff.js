@@ -27,7 +27,7 @@ export function withLoginBackoff(load, { minutes = 5, now = () => new Date() } =
       const until = new Date(now().getTime() + minutes * 60_000);
       const time = until.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
       const error = new Error(
-        `${err.message}. Not trying again until ${time}, to avoid being locked out. Restart networth to retry sooner.`,
+        `${err.message}. Not trying again until ${time}, to avoid being locked out. Restart finance to retry sooner.`,
         { cause: err },
       );
       blocked = { until, error };

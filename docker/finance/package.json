@@ -1,7 +1,7 @@
 {
-  "name": "networth",
+  "name": "finance",
   "private": true,
-  "description": "Net worth by category, read from Actual Budget",
+  "description": "Net worth, returns, income and Premium Bonds, read from Actual Budget",
   "type": "module",
   "main": "src/index.js",
   "engines": {
@@ -13,6 +13,6 @@
   "scripts": {
     "start": "node src/index.js",
     "test": "node --test",
-    "dev": "node --watch --env-file=networth.env src/index.js"
+    "dev": "node --watch --env-file=finance.env src/index.js"
   }
 }

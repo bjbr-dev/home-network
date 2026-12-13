@@ -15,7 +15,7 @@ const PORT = Number(process.env.PORT ?? 3000);
 
 for (const key of ['ACTUAL_PASSWORD', 'ACTUAL_SYNC_ID']) {
   if (!env[key]) {
-    console.error(`${key} is not set — see docker/networth in the README`);
+    console.error(`${key} is not set — see docker/finance in the README`);
     process.exit(1);
   }
 }
@@ -30,7 +30,7 @@ const server = createApp({
   cacheMinutes: Number(process.env.CACHE_MINUTES ?? 10),
 });
 
-server.listen(PORT, () => console.log(`networth listening on :${PORT}`));
+server.listen(PORT, () => console.log(`finance listening on :${PORT}`));
 
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, async () => {

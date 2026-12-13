@@ -61,7 +61,7 @@ export function createApp({ loadAccounts, loadConfig, bondRates = [], cacheMinut
     try {
       if (req.method !== 'GET') {
         res.writeHead(405).end();
-      } else if (url.pathname === '/api/networth') {
+      } else if (url.pathname === '/api/report') {
         const report = await getReport(url.searchParams.has('refresh'));
         res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
         res.end(JSON.stringify(report));
