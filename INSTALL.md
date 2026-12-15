@@ -58,6 +58,34 @@ cd ../actualbudget && docker compose up -d
 
 Add/update the `*.home.bjbr.me` DNS rewrite in AdGuard Home to the NAS's static IP — see the [Setting Up AdGuard Home](README.md#setting-up-adguard-home) section in the README.
 
+## 8. Log in with an SSH key from Bitwarden
+
+Replaces pasting the NAS password. The private key stays in Bitwarden, whose desktop app acts as the SSH agent and asks for approval at each login. These steps are for a Windows PC, in PowerShell.
+
+1. In the Bitwarden **desktop app** (the browser extension can't do this), create the key: **New → SSH key**.
+2. Turn on **Settings → Enable SSH agent**, with **Ask for authorization when using SSH agent** set to **Always**.
+3. Disable the **OpenSSH Authentication Agent** service in `services.msc`, and leave the SSH agent off in any other password manager. Only one agent can run at a time.
+4. Add the NAS to `~/.ssh/config`. `nas` is only a nickname, so it doesn't need to exist in DNS:
+
+   ```
+   Host nas
+     HostName <nas-ip>
+     User <user>
+   ```
+
+5. Check that only the new key is listed, then copy it to the NAS. This asks for the password one last time:
+
+   ```powershell
+   ssh-add -L
+   ssh-add -L | ssh nas "umask 077; mkdir -p ~/.ssh; tr -d '\r' >> ~/.ssh/authorized_keys; chmod 700 ~/.ssh; chmod 600 ~/.ssh/authorized_keys"
+   ```
+
+6. Log in with `ssh nas` and approve the request in Bitwarden.
+
+If `ssh nas` seems to hang, Bitwarden is probably waiting to be unlocked or for approval, behind another window. If it still asks for a password, check the home folder on the NAS isn't writable by others (`chmod go-w ~`).
+
+Password logins are still enabled, and `sudo` still needs the password, so keep it in Bitwarden too.
+
 ## Updating later
 
 From the repo root:
