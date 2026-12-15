@@ -39,7 +39,7 @@ On the NAS, folders are sorted by whether you'd need them back:
 | `/volume1/apps/home-network` | This repo | No, it's on GitHub |
 | `/volume1/apps/local` | Anything that can be rebuilt: caches, Immich's live Postgres files | No |
 | `/volume1/app-data` | Service data that can't be rebuilt | All of it |
-| `/volume1/photos` | Immich's files, including its nightly database copies | All of it |
+| `/volume1/photos` | Immich's files, including its nightly database copies | All except thumbnails and converted videos |
 | `/volume1/homeassistant` | Home Assistant's own nightly backups | All of it |
 | `/home` | Personal folders | All of it |
 
@@ -254,9 +254,12 @@ Without that password the backup can't be opened by anyone. restic [recommends](
 |---------|-------|
 | Name | `nightly` |
 | Paths | `/volume1/app-data`, `/volume1/photos`, `/volume1/homeassistant`, `/home` |
+| Excludes | `/volume1/photos/thumbs/*-*`, `/volume1/photos/encoded-video/*-*` |
 | Schedule | `0 3 * * *`, local time |
 | Retention | 7 daily, 4 weekly, 12 monthly |
 | Hook | Command `copy-actual`, on `CONDITION_SNAPSHOT_START`, on error `ON_ERROR_FATAL` |
+
+The excludes skip Immich's thumbnails and converted videos, which it can make again. `*-*` matches the per-user folders, whose names are long IDs, but keeps the `.immich` marker files that Immich looks for when it starts.
 
 3am is after Immich and Home Assistant save their own copies at 2am. The hook copies Actual's databases to `app-data/backrest/actual-copies/latest`, and stops the backup if that fails.
 
@@ -267,7 +270,7 @@ Press **Backup Now** for the first one, which can take days on a slow upload.
 Pick a backup in Backrest, browse to the file or folder, and restore it to `/restore`, which is `/volume1/app-data/backrest/restore` on the NAS. Delete it from there afterwards. Try this with a few files after the first backup, and every few months.
 
 - **Actual**: stop it, then put the files from `actual-copies/latest` over the ones in `app-data/actualbudget/data`.
-- **Immich**: put `photos` back, then restore the newest file in `photos/backups` by following [Immich's guide](https://docs.immich.app/administration/backup-and-restore).
+- **Immich**: put `photos` back, then restore the newest file in `photos/backups` by following [Immich's guide](https://docs.immich.app/administration/backup-and-restore). Afterwards, run the thumbnail and video conversion jobs for everything in **Administration → Job Queues**.
 - **If the NAS is gone**: install restic on any computer. The URI, the Backblaze key and the password are all it needs.
 
 ## NAS — UGREEN DXP4800 Pro
