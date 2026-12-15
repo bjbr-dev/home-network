@@ -11,7 +11,7 @@ If `CLAUDE.local.md` exists, read it: it holds private context about the owner's
 - `docker/finance/`: the dashboard, the only real code in the repo.
 - `pull.sh`, `update.sh`: run on the NAS. `update.sh` deploys every folder under `docker/`, so don't leave an empty or half-removed one there.
 
-Container data lives in `/volume1/docker-data/<service>/` on the NAS, never in the repo.
+On the NAS, data that can't be rebuilt lives in `/volume1/app-data/<service>/`, which is all backed up. Anything that can be rebuilt, such as caches and live Postgres files, goes in `/volume1/apps/local/`, which isn't. Neither goes in the repo. See [Where files go](README.md#where-files-go).
 
 ## This repo is public
 

@@ -5,6 +5,10 @@
 	respond "Nothing here"
 }
 
+backrest.home.bjbr.me {
+	reverse_proxy backrest:9898
+}
+
 budget.home.bjbr.me {
 	reverse_proxy actualbudget:5006
 }

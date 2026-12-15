@@ -14,9 +14,11 @@ App Center → install **Container Manager** (bundles Docker Engine + Docker Com
 
 ```sh
 ssh <user>@<nas-ip>
-sudo mkdir -p /volume1/docker
-sudo chown "$USER":"$(id -gn)" /volume1/docker
+sudo mkdir -p /volume1/apps/local /volume1/app-data
+sudo chown "$USER":"$(id -gn)" /volume1/apps
 ```
+
+`apps` is for things that can be rebuilt and `app-data` is for things that can't: see [Where files go](README.md#where-files-go).
 
 `$USER:$USER` doesn't work here — UGOS doesn't create a same-named group per user like standard Linux. `id -gn` looks up your actual primary group instead.
 
@@ -38,7 +40,7 @@ If this still fails with a permission error after re-login, UGOS's Container Man
 
 ```sh
 docker run --rm -u "$(id -u):$(id -g)" \
-  -v /volume1/docker:/data -w /data \
+  -v /volume1/apps:/data -w /data \
   alpine/git clone https://github.com/bjbr-dev/home-network.git
 ```
 
@@ -49,7 +51,7 @@ This repo is public, so no authentication is needed.
 Before starting Caddy, create `docker/caddy/cloudflare.env` with a Cloudflare API token scoped to the `bjbr.me` zone — see [Setting Up Caddy](README.md#setting-up-caddy) in the README. Then deploy Caddy first, since it owns the shared Docker network the other services join (`--build` is required the first time, to build Caddy's custom image with the Cloudflare DNS plugin):
 
 ```sh
-cd /volume1/docker/home-network
+cd /volume1/apps/home-network
 cd docker/caddy && docker compose up -d --build
 cd ../actualbudget && docker compose up -d
 ```

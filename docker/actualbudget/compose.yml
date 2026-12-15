@@ -4,7 +4,7 @@ services:
     container_name: actualbudget
     restart: unless-stopped
     volumes:
-      - /volume1/docker-data/actualbudget/data:/data
+      - /volume1/app-data/actualbudget/data:/data
     networks:
       - caddy
 

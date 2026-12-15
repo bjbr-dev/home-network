@@ -11,13 +11,13 @@ services:
       PLANS_DIR: /plans
     volumes:
       # Local copy of the budget that @actual-app/api syncs into
-      - /volume1/docker-data/finance/cache:/data
+      - /volume1/apps/local/finance-cache:/data
       # Holds categories.json, the account -> category mapping. Kept outside
       # the repo because it names real accounts; see categories.example.json.
-      - /volume1/docker-data/finance/config:/config:ro
+      - /volume1/app-data/finance/config:/config:ro
       # The mortgage plan typed into the page. Separate from the cache, which
       # is safe to delete
-      - /volume1/docker-data/finance/plans:/plans
+      - /volume1/app-data/finance/plans:/plans
     networks:
       - caddy
 

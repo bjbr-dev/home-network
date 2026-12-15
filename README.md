@@ -10,6 +10,7 @@ UGREEN DXP4800 Pro (NAS) — UGOS Pro, storage + Docker
 ├── ActualBudget  — personal finance
 ├── Finance       — dashboard over ActualBudget
 ├── Immich        — photo/video backup
+├── Backrest      — nightly encrypted backup to Backblaze B2
 └── ...
 
 Raspberry Pi — Home Assistant OS (HAOS)
@@ -28,6 +29,21 @@ cd docker/<service> && docker compose up -d
 ```
 
 To update everything at once, see [Updating](#updating).
+
+## Where files go
+
+On the NAS, folders are sorted by whether you'd need them back:
+
+| Folder | What goes in it | Backed up |
+|--------|-----------------|-----------|
+| `/volume1/apps/home-network` | This repo | No, it's on GitHub |
+| `/volume1/apps/local` | Anything that can be rebuilt: caches, Immich's live Postgres files | No |
+| `/volume1/app-data` | Service data that can't be rebuilt | All of it |
+| `/volume1/photos` | Immich's files, including its nightly database copies | All of it |
+| `/volume1/homeassistant` | Home Assistant's own nightly backups | All of it |
+| `/home` | Personal folders | All of it |
+
+The `.env` files with real passwords are inside the repo folder but not in Git, so they aren't backed up. Keep a copy of each in the password manager.
 
 ## Setting Up Caddy
 
@@ -108,9 +124,9 @@ The Sync ID is in Actual under **Settings → Show advanced settings**.
 **2. Map accounts to categories**
 
 ```sh
-mkdir -p /volume1/docker-data/finance/cache /volume1/docker-data/finance/config /volume1/docker-data/finance/plans
+mkdir -p /volume1/app-data/finance/config /volume1/app-data/finance/plans
 ```
-Then create `/volume1/docker-data/finance/config/categories.json`, using [`docker/finance/categories.example.json`](docker/finance/categories.example.json) as the template. It lives outside the repo because it names real accounts. Account names must match Actual's exactly (case doesn't matter). Colours follow the order categories are listed in, so keep the order stable. Life events go in an `events` list (`{ "date": "2022-05", "label": "Bought house" }`); milestones are worked out automatically every `milestoneStep` pounds (default 100000). Accounts in `exclude` are left out entirely. A category marked `"counted": false` (unvested shares, say) is shown as a dashed line on top of the chart, and in the table and account list, but isn't part of any total, change, percentage or milestone. Any account that holds money but isn't listed shows up as **Other**, with a warning at the top of the page. The file is re-read on every refresh, so edits apply without a restart.
+Then create `/volume1/app-data/finance/config/categories.json`, using [`docker/finance/categories.example.json`](docker/finance/categories.example.json) as the template. It lives outside the repo because it names real accounts. Account names must match Actual's exactly (case doesn't matter). Colours follow the order categories are listed in, so keep the order stable. Life events go in an `events` list (`{ "date": "2022-05", "label": "Bought house" }`); milestones are worked out automatically every `milestoneStep` pounds (default 100000). Accounts in `exclude` are left out entirely. A category marked `"counted": false` (unvested shares, say) is shown as a dashed line on top of the chart, and in the table and account list, but isn't part of any total, change, percentage or milestone. Any account that holds money but isn't listed shows up as **Other**, with a warning at the top of the page. The file is re-read on every refresh, so edits apply without a restart.
 
 An optional `premiumBonds` block adds a **Premium Bonds** tab, which compares the prizes won in each draw with what average luck would give (Bonds in the draw × prize rate ÷ 12):
 - `accounts`: the Actual accounts holding the Bonds.
@@ -150,7 +166,7 @@ An optional `mortgage` block adds a **Mortgage** tab: what's been paid so far, a
 - `freeOverpayment`: how much can be overpaid each calendar year of the fix without a charge, as a percentage of the balance at the start of that year (optional). Check it against the mortgage offer.
 - `plan`: expected `rates` and `overpayments` by month, in pounds, to start from (optional). It's only used until something is changed on the page.
 
-On the page you can set the rate from any month, an overpayment for any month or every month, and a rough plan for moving home: the sale pays off the mortgage, and the new one covers the new price, stamp duty (England, main home) and fees less what's left. Interest is the balance × the rate ÷ 12, and the payment is worked out again only when the rate changes. Changes save to `/volume1/docker-data/finance/plans/mortgage-plan.json`, so every device sees them. That's the only thing the app saves. As the page has no login, anyone on the LAN can change the plan. To start again from the config, delete that file and press **Refresh**.
+On the page you can set the rate from any month, an overpayment for any month or every month, and a rough plan for moving home: the sale pays off the mortgage, and the new one covers the new price, stamp duty (England, main home) and fees less what's left. Interest is the balance × the rate ÷ 12, and the payment is worked out again only when the rate changes. Changes save to `/volume1/app-data/finance/plans/mortgage-plan.json`, so every device sees them. That's the only thing the app saves. As the page has no login, anyone on the LAN can change the plan. To start again from the config, delete that file and press **Refresh**.
 
 An optional `income` block adds an **Income** tab: earned income before tax, by type, source and tax year. It needs the `returns` block too, as it reads investments the same way. Gifts, refunds, tax relief and growth that hasn't been sold aren't income. Names map to lists of payees, as `{ "Name to show": ["PAYEE"] }`:
 - `pay`: employers. Put the payslip's gross pay in the salary payment's note in Actual, like `#gross3000.00`, and the rest is counted as tax. Without it, the payment counts after tax. Once a job has one note, later payments without it are listed at the top of the tab.
@@ -200,6 +216,60 @@ CACHE_MINUTES=60
 
 Then `npm run dev` and open http://localhost:3000. Changes under `public/` show on refresh; changes under `src/` restart the server. The long cache avoids logging in to Actual on every restart — use the page's Refresh button to pull new data.
 
+## Setting Up Backrest
+
+[Backrest](https://github.com/garethgeorge/backrest) is a web page for [restic](https://restic.net). Every night it encrypts the folders marked as backed up in [Where files go](#where-files-go) and sends them to Backblaze B2. It can only read those folders. `docker/backrest/Dockerfile` adds SQLite to the stock image, for copying Actual's databases safely.
+
+**1. Deploy it and set a login**
+
+```sh
+cd docker/backrest && docker compose up -d --build
+docker restart caddy
+```
+
+Open `https://backrest.home.bjbr.me` straight away. Set the instance ID to `nas`, and a username and password: until then, anyone on the LAN can open it.
+
+**2. Create the Backblaze bucket**
+
+When creating the account, choose the region: it can't be changed later. Then:
+- Create a **private** bucket. Leave Backblaze's own encryption and Object Lock off.
+- In its lifecycle settings, choose custom rules and keep old versions for 30 days. Deleted backups can then be recovered for a month.
+- Create an application key limited to that bucket, with read and write access. Save the key ID and key in the password manager.
+
+**3. Add the repository in Backrest**
+
+| Setting | Value |
+|---------|-------|
+| Name | `b2` |
+| URI | `s3:https://<endpoint>/<bucket>`, with the endpoint shown on the bucket's page |
+| Password | Generate one, and save it in the password manager **before** going further |
+| Environment variables | `AWS_ACCESS_KEY_ID=<key ID>` and `AWS_SECRET_ACCESS_KEY=<key>` |
+| Prune and check | Monthly |
+
+Without that password the backup can't be opened by anyone. restic [recommends](https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html#backblaze-b2) the `s3:` address over its own `b2:` one.
+
+**4. Add the plan**
+
+| Setting | Value |
+|---------|-------|
+| Name | `nightly` |
+| Paths | `/volume1/app-data`, `/volume1/photos`, `/volume1/homeassistant`, `/home` |
+| Schedule | `0 3 * * *`, local time |
+| Retention | 7 daily, 4 weekly, 12 monthly |
+| Hook | Command `copy-actual`, on `CONDITION_SNAPSHOT_START`, on error `ON_ERROR_FATAL` |
+
+3am is after Immich and Home Assistant save their own copies at 2am. The hook copies Actual's databases to `app-data/backrest/actual-copies/latest`, and stops the backup if that fails.
+
+Press **Backup Now** for the first one, which can take days on a slow upload.
+
+**Restoring**
+
+Pick a backup in Backrest, browse to the file or folder, and restore it to `/restore`, which is `/volume1/app-data/backrest/restore` on the NAS. Delete it from there afterwards. Try this with a few files after the first backup, and every few months.
+
+- **Actual**: stop it, then put the files from `actual-copies/latest` over the ones in `app-data/actualbudget/data`.
+- **Immich**: put `photos` back, then restore the newest file in `photos/backups` by following [Immich's guide](https://docs.immich.app/administration/backup-and-restore).
+- **If the NAS is gone**: install restic on any computer. The URI, the Backblaze key and the password are all it needs.
+
 ## NAS — UGREEN DXP4800 Pro
 
 Runs **UGOS Pro** (UGREEN's NAS OS).
@@ -234,11 +304,21 @@ Runs as **Home Assistant OS (HAOS)** on a dedicated **Raspberry Pi** — not on 
 - IP / hostname: DHCP reservation set on the router: **192.168.0.6**
 - Access: _TBD — currently accessed directly, not yet decided whether to put it behind the Caddy reverse proxy at a `home.bjbr.me` subdomain like the other services_
 
+**Backups**
+
+Home Assistant saves its own backup to the NAS each night, and Backrest sends it on to Backblaze.
+
+1. On the NAS, create a user that can only open the `homeassistant` shared folder.
+2. In Home Assistant, go to **Settings → System → Storage → Add network storage**. Set the usage to **Backup**, the server to `192.168.0.5`, the protocol to Samba and the share to `homeassistant`, with that user's login.
+3. In **Settings → System → Backups**, turn on automatic backups: daily at 02:00, saved to the NAS, keeping 3, with add-ons included so AdGuard Home is covered.
+4. Save the encryption key in the password manager. The backups can't be restored without it.
+
 ## Adding Services
 
 1. Create `docker/<service>/compose.yml`
-2. If the service needs persistent data, bind-mount it to `/volume1/docker-data/<service>/` — **not** a Docker named volume, and **not** anywhere under the repo's own directory. This repo is public and gets `git pull`ed in place; data living inside the working tree risks eventually being committed. `/volume1/docker-data` sits entirely outside it.
-3. Run `docker compose up -d` from that directory
+2. If the service needs persistent data, bind-mount it to `/volume1/app-data/<service>/`, or `/volume1/apps/local/` if it can be rebuilt (see [Where files go](#where-files-go)) — **not** a Docker named volume, and **not** anywhere under the repo's own directory. This repo is public and gets `git pull`ed in place; data living inside the working tree risks eventually being committed.
+3. If it has a database, don't rely on the backup copying the live files. Use the service's own export, or copy it first as `docker/backrest/copy-actual.sh` does.
+4. Run `docker compose up -d` from that directory
 
 ## Updating
 
@@ -263,6 +343,7 @@ Both use the `alpine/git` image to pull (so git doesn't need to be installed on 
 | Device/Service | IP | Port | Domain |
 |-----------------|--------------|------|--------|
 | UGREEN NAS | 192.168.0.5 | — | — |
+| Backrest | 192.168.0.5 | 9898 | `backrest.home.bjbr.me` |
 | ActualBudget | 192.168.0.5 | 5006 | `budget.home.bjbr.me` |
 | Finance | 192.168.0.5 | 3000 | `finance.home.bjbr.me` |
 | Immich | 192.168.0.5 | 2283 | `photos.home.bjbr.me` |

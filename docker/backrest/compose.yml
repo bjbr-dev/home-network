@@ -1,0 +1,35 @@
+services:
+  backrest:
+    build: .
+    container_name: backrest
+    # Recorded in every backup, so keep it fixed
+    hostname: backrest
+    restart: unless-stopped
+    environment:
+      BACKREST_DATA: /data
+      BACKREST_CONFIG: /config/config.json
+      XDG_CACHE_HOME: /cache
+      TMPDIR: /tmp
+      TZ: Europe/London
+    volumes:
+      # Holds the Backblaze key and the encryption password
+      - /volume1/app-data/backrest/config:/config
+      - /volume1/app-data/backrest/actual-copies:/actual-copies
+      # Restored files land here, never over the originals
+      - /volume1/app-data/backrest/restore:/restore
+      # History and caches, rebuilt if lost
+      - /volume1/apps/local/backrest/data:/data
+      - /volume1/apps/local/backrest/cache:/cache
+      - /volume1/apps/local/backrest/tmp:/tmp
+      # What gets backed up. Read-only, and at the same paths as on the NAS
+      - /volume1/app-data:/volume1/app-data:ro
+      - /volume1/photos:/volume1/photos:ro
+      - /volume1/homeassistant:/volume1/homeassistant:ro
+      - /home:/home:ro
+    networks:
+      - caddy
+
+networks:
+  caddy:
+    external: true
+    name: caddy
