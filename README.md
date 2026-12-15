@@ -271,7 +271,39 @@ Pick a backup in Backrest, browse to the file or folder, and restore it to `/res
 
 - **Actual**: stop it, then put the files from `actual-copies/latest` over the ones in `app-data/actualbudget/data`.
 - **Immich**: put `photos` back, then restore the newest file in `photos/backups` by following [Immich's guide](https://docs.immich.app/administration/backup-and-restore). Afterwards, run the thumbnail and video conversion jobs for everything in **Administration → Job Queues**.
-- **If the NAS is gone**: install restic on any computer. The URI, the Backblaze key and the password are all it needs.
+- **A few files without the NAS**: install restic on any computer. The URI, the Backblaze key and the password are all it needs.
+
+**Restoring everything**
+
+For a dead disk or a new NAS. These steps haven't been tried in full yet. Put the files back before starting any services, so nothing starts up empty. From the password manager you need the repository URI, the restic password, the Backblaze key and the contents of the `.env` files.
+
+1. Recreate your user and the shared folders: `apps`, `app-data`, `photos` and `homeassistant`. Follow steps 1 to 5 of [INSTALL.md](INSTALL.md), then recreate `docker/caddy/cloudflare.env` and `docker/finance/finance.env`.
+2. Create a temporary `~/restic.env` on the NAS:
+
+   ```
+   RESTIC_REPOSITORY=s3:https://<endpoint>/<bucket>
+   AWS_ACCESS_KEY_ID=<key ID>
+   AWS_SECRET_ACCESS_KEY=<key>
+   ```
+
+3. Download everything from the latest backup. It asks for the restic password for each folder:
+
+   ```sh
+   for d in /volume1/app-data /volume1/photos /volume1/homeassistant /home; do
+     docker run --rm -it --env-file ~/restic.env -v "$d:$d" restic/restic restore "latest:$d" --target "$d" || break
+   done
+   ```
+
+   Files keep the owner's ID number from the old NAS. If your new user has a different one (`id -u`), change the owner of your folder in `/home` with `chown`.
+4. Put Actual's clean copies in place:
+
+   ```sh
+   sudo cp -r /volume1/app-data/backrest/actual-copies/latest/. /volume1/app-data/actualbudget/data/
+   ```
+
+5. Start Caddy, then Actual and finance, and check the budget looks right.
+6. Start Immich and restore its database as above.
+7. Start Backrest last. Its settings come back with `app-data`, so check the plan is there and the next nightly backup works. Delete `~/restic.env`.
 
 ## NAS — UGREEN DXP4800 Pro
 
