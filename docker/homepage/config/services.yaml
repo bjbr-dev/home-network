@@ -15,6 +15,11 @@
         href: http://192.168.0.6:3000
         description: DNS and ad blocking
         siteMonitor: http://192.168.0.6:3000
+    - Router:
+        icon: asus-router
+        href: https://192.168.0.203:8443/Main_Login.asp
+        description: Wi-Fi and network settings
+        siteMonitor: https://192.168.0.203:8443/Main_Login.asp
 
 - Services:
     - Immich:
