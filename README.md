@@ -366,6 +366,15 @@ Home Assistant saves its own backup to the NAS each night, and Backrest sends it
 2. In Home Assistant, go to **Settings → System → Storage → Add network storage**. Set the usage to **Backup**, the server to `192.168.0.5`, the protocol to Samba and the share to `homeassistant`, with that user's login.
 3. In **Settings → System → Backups**, turn on automatic backups: daily at 02:00, saved to the NAS, keeping 3, with add-ons included so AdGuard Home is covered.
 4. Save the encryption key in the password manager. The backups can't be restored without it.
+5. To get an email if these backups stop, add a second check in Healthchecks.io with a period of 1 day and a grace time of 6 hours. Then add a hook to Backrest's `nightly` plan: type Command, condition `CONDITION_SNAPSHOT_SUCCESS`, on error `ON_ERROR_IGNORE`, with the check's own ping URL in this command:
+
+   ```sh
+   if [ -n "$(find /volume1/homeassistant -name '*.tar' -mmin -1440)" ]; then
+     curl -fsS -m 10 --retry 3 "https://hc-ping.com/<check-id>"
+   fi
+   ```
+
+   It reports a success only if a backup from the last 24 hours reached the NAS, so it catches the Pi being off or the NAS login failing. It runs after Backrest's own backup succeeds, so if that fails, expect an email about both.
 
 ## Adding Services
 
