@@ -265,6 +265,25 @@ The excludes skip Immich's thumbnails and converted videos, which it can make ag
 
 Press **Backup Now** for the first one, which can take days on a slow upload.
 
+**5. Get an email when a backup is missed**
+
+Backrest can't report a problem if the NAS is off, so an outside service watches for it. [Healthchecks.io](https://healthchecks.io) expects to hear from Backrest every day, and sends an email if it doesn't. Set this up after the first backup has finished, or it will raise false alarms.
+
+1. In Healthchecks.io, add a check with a period of 1 day and a grace time of 6 hours, and make sure email alerts are on.
+2. In Backrest, add a hook to the `b2` repository rather than the plan, so it also covers the monthly prune and check:
+
+   | Setting | Value |
+   |---------|-------|
+   | Type | Healthchecks |
+   | URL | The check's ping URL. Keep it out of this repo, as anyone with it can report a false success |
+   | Conditions | `CONDITION_SNAPSHOT_SUCCESS` and `CONDITION_ANY_ERROR` |
+
+   Backrest reports the first as a success and the second as a failure, which sends the email straight away instead of waiting for the missed-backup deadline.
+
+3. Press **Backup Now** and check that Healthchecks.io shows a success. Then pause the plan for a night to make sure the email arrives.
+
+A failed backup sends an email straight away, and one that never ran sends it by about 9am. This doesn't prove the backup can be restored, so still test that as below.
+
 **Restoring**
 
 Pick a backup in Backrest, browse to the file or folder, and restore it to `/restore`, which is `/volume1/app-data/backrest/restore` on the NAS. Delete it from there afterwards. Try this with a few files after the first backup, and every few months.
