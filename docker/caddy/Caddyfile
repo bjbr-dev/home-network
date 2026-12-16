@@ -27,7 +27,14 @@ finance.home.bjbr.me {
 
 home.home.bjbr.me {
 	import login
-	reverse_proxy homepage:3000
+	reverse_proxy homepage:3000 {
+		# When a service refuses its key, Homepage answers 401. Browsers take that
+		# as this login being refused, forget it and ask again, so send 403 instead.
+		@refused status 401
+		handle_response @refused {
+			copy_response 403
+		}
+	}
 }
 
 photos.home.bjbr.me {
