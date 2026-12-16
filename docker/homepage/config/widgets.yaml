@@ -20,3 +20,7 @@
     units: metric
     timezone: Europe/London
     cache: 15
+
+- search:
+    provider: google
+    target: _blank
