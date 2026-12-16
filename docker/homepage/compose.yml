@@ -1,0 +1,24 @@
+services:
+  homepage:
+    image: ghcr.io/gethomepage/homepage:latest
+    container_name: homepage
+    restart: unless-stopped
+    env_file:
+      - homepage.env
+    environment:
+      HOMEPAGE_ALLOWED_HOSTS: home.home.bjbr.me
+      # Only to the container's log, as the config folder is read-only
+      LOG_TARGETS: stdout
+      TZ: Europe/London
+    volumes:
+      # Read-only, so Homepage can't write into the repo
+      - ./config:/app/config:ro
+      # An empty folder, only there so the disk widget can see the main volume
+      - /volume1/apps/local/homepage:/volume1:ro
+    networks:
+      - caddy
+
+networks:
+  caddy:
+    external: true
+    name: caddy

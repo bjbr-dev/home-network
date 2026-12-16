@@ -1,0 +1,21 @@
+- resources:
+    label: NAS
+    cpu: true
+    memory: true
+    disk: /volume1
+    uptime: true
+
+- datetime:
+    locale: en-GB
+    format:
+      weekday: long
+      day: numeric
+      month: long
+      hour: 2-digit
+      minute: 2-digit
+
+# No location here, as this repo is public. Click it to use the browser's.
+- openmeteo:
+    units: metric
+    timezone: Europe/London
+    cache: 15

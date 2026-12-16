@@ -1,0 +1,13 @@
+title: Home
+description: Home lab
+theme: dark
+headerStyle: clean
+statusStyle: dot
+hideVersion: true
+layout:
+  Home:
+    style: row
+    columns: 2
+  Services:
+    style: row
+    columns: 2

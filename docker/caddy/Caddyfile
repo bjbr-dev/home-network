@@ -1,3 +1,10 @@
+# For pages with no login of their own. The values come from login.env.
+(login) {
+	basic_auth {
+		{$LOGIN_USER} {$LOGIN_HASH}
+	}
+}
+
 *.home.bjbr.me {
 	tls {
 		dns cloudflare {env.CF_API_TOKEN}
@@ -14,7 +21,13 @@ budget.home.bjbr.me {
 }
 
 finance.home.bjbr.me {
+	import login
 	reverse_proxy finance:3000
+}
+
+home.home.bjbr.me {
+	import login
+	reverse_proxy homepage:3000
 }
 
 photos.home.bjbr.me {

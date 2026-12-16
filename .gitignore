@@ -1,8 +1,10 @@
 docker/caddy/cloudflare.env
+docker/caddy/login.env
 docker/finance/finance.env
 docker/finance/node_modules/
 docker/finance/.cache/
 docker/finance/categories.json
+docker/homepage/homepage.env
 
 # Private notes for agents, and phrases the commit check blocks
 CLAUDE.local.md

@@ -11,6 +11,7 @@ UGREEN DXP4800 Pro (NAS) — UGOS Pro, storage + Docker
 ├── Finance       — dashboard over ActualBudget
 ├── Immich        — photo/video backup
 ├── Backrest      — nightly encrypted backup to Backblaze B2
+├── Homepage      — start page with links and live figures
 └── ...
 
 Raspberry Pi — Home Assistant OS (HAOS)
@@ -62,7 +63,25 @@ Create `docker/caddy/cloudflare.env` (gitignored — never committed, since unli
 CF_API_TOKEN=your-cloudflare-api-token-here
 ```
 
-**3. Deploy**
+**3. Set the login for pages that don't have their own**
+
+Homepage and Finance have no login, so Caddy asks for one (`import login` in the Caddyfile). Immich, Actual and Backrest keep their own: a second login can break their apps and anything else that connects to them.
+
+Make a hash of the password you want. It asks for the password twice:
+
+```sh
+docker run --rm -it caddy:2 caddy hash-password
+```
+
+Create `docker/caddy/login.env` (gitignored), keeping the single quotes because the hash contains `$`:
+```
+LOGIN_USER=your-username
+LOGIN_HASH='the-hash'
+```
+
+Save the username and password in the password manager. If both values are missing, nobody can log in; the pages don't open up. To change the password, edit the file and run `docker compose up -d` in `docker/caddy`.
+
+**4. Deploy**
 
 ```sh
 cd docker/caddy && docker compose up -d --build
@@ -191,7 +210,7 @@ The page is at `https://finance.home.bjbr.me`. Figures are cached for 10 minutes
 
 If Actual rejects the login, the page shows the error and doesn't try again for 5 minutes (**Refresh** included), because too many failed logins make Actual return `too-many-requests`. After correcting the password in `finance.env`, run `docker compose up -d --force-recreate` to apply it and retry straight away.
 
-Unlike Actual itself, the page has no login. It's only reachable on the LAN, but anyone on the network can see it.
+The page has no login of its own, so Caddy asks for one: see [Setting Up Caddy](#setting-up-caddy). It's only reachable on the LAN.
 
 To run the tests: `cd docker/finance && node --test` (Node 22+, no dependencies needed).
 
@@ -296,7 +315,7 @@ Pick a backup in Backrest, browse to the file or folder, and restore it to `/res
 
 For a dead disk or a new NAS. These steps haven't been tried in full yet. Put the files back before starting any services, so nothing starts up empty. From the password manager you need the repository URI, the restic password, the Backblaze key and the contents of the `.env` files.
 
-1. Recreate your user and the shared folders: `apps`, `app-data`, `photos` and `homeassistant`. Follow steps 1 to 5 of [INSTALL.md](INSTALL.md), then recreate `docker/caddy/cloudflare.env` and `docker/finance/finance.env`.
+1. Recreate your user and the shared folders: `apps`, `app-data`, `photos` and `homeassistant`. Follow steps 1 to 5 of [INSTALL.md](INSTALL.md), then recreate `cloudflare.env` and `login.env` in `docker/caddy`, `docker/finance/finance.env` and `docker/homepage/homepage.env`.
 2. Create a temporary `~/restic.env` on the NAS:
 
    ```
@@ -323,6 +342,40 @@ For a dead disk or a new NAS. These steps haven't been tried in full yet. Put th
 5. Start Caddy, then Actual and finance, and check the budget looks right.
 6. Start Immich and restore its database as above.
 7. Start Backrest last. Its settings come back with `app-data`, so check the plan is there and the next nightly backup works. Delete `~/restic.env`.
+
+## Setting Up Homepage
+
+[Homepage](https://gethomepage.dev) is a start page at `https://home.home.bjbr.me`, with a link, a status dot and live figures for each service. Its settings are in `docker/homepage/config/`, mounted read-only. It uses the login from [Setting Up Caddy](#setting-up-caddy).
+
+**1. Create the keys**
+
+| For | Where | Notes |
+|-----|-------|-------|
+| Immich | **Account Settings → API Keys**, as an admin | Only the `server.statistics` permission |
+| Home Assistant | Your profile → **Security → Long-lived access tokens** | Must be an admin's, as the figures use templates. It gives full access, so treat it like a password |
+| Backrest | **Settings → Users** | Add a separate user for Homepage, so it can be removed on its own. Backrest has no read-only users |
+
+**2. Save them**
+
+Create `docker/homepage/homepage.env` (gitignored), and keep a copy in the password manager:
+```
+HOMEPAGE_VAR_IMMICH_KEY='...'
+HOMEPAGE_VAR_HOME_ASSISTANT_TOKEN='...'
+HOMEPAGE_VAR_BACKREST_USERNAME='homepage'
+HOMEPAGE_VAR_BACKREST_PASSWORD='...'
+```
+
+**3. Deploy**
+
+```sh
+cd docker/homepage && docker compose up -d
+```
+
+`update.sh` stops at Homepage if this file is missing, and at Caddy if `login.env` is.
+
+To add a service, add it to `config/services.yaml`. The [widget list](https://gethomepage.dev/widgets/) shows what each one can display, and Home Assistant can show [up to four sensors](https://gethomepage.dev/widgets/services/homeassistant/) of your choice instead. Put keys in `homepage.env` and never in the config, as this repo is public. After a change, run `docker restart homepage`.
+
+The weather uses the browser's location once you click it, so no location is stored here.
 
 ## NAS — UGREEN DXP4800 Pro
 
@@ -381,7 +434,9 @@ Home Assistant saves its own backup to the NAS each night, and Backrest sends it
 1. Create `docker/<service>/compose.yml`
 2. If the service needs persistent data, bind-mount it to `/volume1/app-data/<service>/`, or `/volume1/apps/local/` if it can be rebuilt (see [Where files go](#where-files-go)) — **not** a Docker named volume, and **not** anywhere under the repo's own directory. This repo is public and gets `git pull`ed in place; data living inside the working tree risks eventually being committed.
 3. If it has a database, don't rely on the backup copying the live files. Use the service's own export, or copy it first as `docker/backrest/copy-actual.sh` does.
-4. Run `docker compose up -d` from that directory
+4. Add its address to `docker/caddy/Caddyfile`, with `import login` if it has no login of its own
+5. Add it to `docker/homepage/config/services.yaml`
+6. Run `docker compose up -d` from its directory, then `docker restart caddy homepage`
 
 ## Updating
 
@@ -409,6 +464,7 @@ Both use the `alpine/git` image to pull (so git doesn't need to be installed on 
 | Backrest | 192.168.0.5 | 9898 | `backrest.home.bjbr.me` |
 | ActualBudget | 192.168.0.5 | 5006 | `budget.home.bjbr.me` |
 | Finance | 192.168.0.5 | 3000 | `finance.home.bjbr.me` |
+| Homepage | 192.168.0.5 | 3000 | `home.home.bjbr.me` |
 | Immich | 192.168.0.5 | 2283 | `photos.home.bjbr.me` |
 | Home Assistant (Pi) | 192.168.0.6 | 8123 | — |
 | AdGuard (on HA Pi) | 192.168.0.6 | 3000 | `adguard.home.bjbr.me` |

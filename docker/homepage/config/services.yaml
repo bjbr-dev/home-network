@@ -1,0 +1,50 @@
+# href is what your browser opens. siteMonitor and widget urls are what Homepage
+# calls itself, straight to each container rather than through Caddy.
+- Home:
+    - Home Assistant:
+        icon: home-assistant
+        href: http://192.168.0.6:8123
+        description: Lights, heating and sensors
+        siteMonitor: http://192.168.0.6:8123
+        widget:
+          type: homeassistant
+          url: http://192.168.0.6:8123
+          key: "{{HOMEPAGE_VAR_HOME_ASSISTANT_TOKEN}}"
+    - AdGuard Home:
+        icon: adguard-home
+        href: http://192.168.0.6:3000
+        description: DNS and ad blocking
+        siteMonitor: http://192.168.0.6:3000
+
+- Services:
+    - Immich:
+        icon: immich
+        href: https://photos.home.bjbr.me
+        description: Photos and videos
+        siteMonitor: http://immich-server:2283
+        widget:
+          type: immich
+          url: http://immich-server:2283
+          key: "{{HOMEPAGE_VAR_IMMICH_KEY}}"
+          version: 2
+    - Backrest:
+        icon: backrest-light
+        href: https://backrest.home.bjbr.me
+        description: Nightly backups
+        siteMonitor: http://backrest:9898
+        widget:
+          type: backrest
+          url: http://backrest:9898
+          username: "{{HOMEPAGE_VAR_BACKREST_USERNAME}}"
+          password: "{{HOMEPAGE_VAR_BACKREST_PASSWORD}}"
+          fields: ["num_success_latest", "num_failure_latest", "num_failure_30", "bytes_added_30"]
+    - Actual Budget:
+        icon: actual-budget
+        href: https://budget.home.bjbr.me
+        description: Budget
+        siteMonitor: http://actualbudget:5006
+    - Finance:
+        icon: mdi-chart-line
+        href: https://finance.home.bjbr.me
+        description: Net worth, income and returns
+        siteMonitor: http://finance:3000/healthz
