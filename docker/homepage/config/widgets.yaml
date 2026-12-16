@@ -1,5 +1,6 @@
 - resources:
     label: NAS
+    href: https://nas.local:9443
     cpu: true
     memory: true
     disk: /volume1
