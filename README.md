@@ -7,6 +7,7 @@ Documentation for my home lab: NAS-hosted Docker services and Home Assistant.
 ```
 UGREEN DXP4800 Pro (NAS) — UGOS Pro, storage + Docker
 ├── Caddy         — reverse proxy
+├── Tinyauth      — login page for services without their own
 ├── ActualBudget  — personal finance
 ├── Finance       — dashboard over ActualBudget
 ├── Immich        — photo/video backup
@@ -63,31 +64,50 @@ Create `docker/caddy/cloudflare.env` (gitignored — never committed, since unli
 CF_API_TOKEN=your-cloudflare-api-token-here
 ```
 
-**3. Set the login for pages that don't have their own**
-
-Homepage and Finance have no login, so Caddy asks for one (`import login` in the Caddyfile). Immich, Actual and Backrest keep their own: a second login can break their apps and anything else that connects to them.
-
-Make a hash of the password you want. It asks for the password twice:
-
-```sh
-docker run --rm -it caddy:2 caddy hash-password
-```
-
-Create `docker/caddy/login.env` (gitignored), keeping the single quotes because the hash contains `$`:
-```
-LOGIN_USER=your-username
-LOGIN_HASH='the-hash'
-```
-
-Save the username and password in the password manager. If both values are missing, nobody can log in; the pages don't open up. To change the password, edit the file and run `docker compose up -d` in `docker/caddy`.
-
-**4. Deploy**
+**3. Deploy**
 
 ```sh
 cd docker/caddy && docker compose up -d --build
 ```
 
 Caddy requests the wildcard cert on first start (the `*.home.bjbr.me` block in the Caddyfile), and every other site block automatically reuses it — no per-service TLS config needed.
+
+## Setting Up Tinyauth
+
+[Tinyauth](https://tinyauth.app) is the login page, at `https://auth.home.bjbr.me`, for pages with no login of their own: Homepage and Finance. Caddy checks with it before showing anything behind `import login` in the Caddyfile. One sign-in covers them all and lasts 30 days per browser.
+
+Immich, Actual and Backrest keep their own logins: a second one can break their apps and anything else that connects to them. Homepage has a login built in too, but it would cover only Homepage and doesn't limit password guesses, so it's left off.
+
+**1. Create the user**
+
+Use your own username. It asks for the password, then prints the result in a few formats:
+
+```sh
+docker run --rm -it ghcr.io/tinyauthapp/tinyauth:v5 user create --interactive
+```
+
+Create `docker/tinyauth/tinyauth.env` (gitignored) from the `TINYAUTH_AUTH_USERS` line. Put single quotes round the value, because the hash contains `$`, and use the version with single `$` signs, not `$$`:
+```
+TINYAUTH_AUTH_USERS='your-username:the-hash'
+```
+
+Save the username and password in the password manager.
+
+**2. Deploy**
+
+```sh
+cd docker/tinyauth && docker compose up -d
+```
+
+If Tinyauth is down or has no user, the pages show an error. They don't open up.
+
+**Using it**
+
+- To sign out of a browser, open `https://auth.home.bjbr.me`.
+- To sign out every browser, after losing a phone say, run `docker compose down` in `docker/tinyauth`, delete `/volume1/apps/local/tinyauth/tinyauth.db` and run `docker compose up -d`.
+- To change the password, edit `tinyauth.env` and run `docker compose up -d`. Then sign out every browser as above.
+- Three wrong passwords block new sign-ins for that username for 5 minutes. Browsers already signed in carry on.
+- If the 30 days run out while Finance is open, it says it couldn't load. Reload the page to sign in.
 
 ## Setting Up AdGuard Home
 
@@ -185,7 +205,7 @@ An optional `mortgage` block adds a **Mortgage** tab: what's been paid so far, a
 - `freeOverpayment`: how much can be overpaid each calendar year of the fix without a charge, as a percentage of the balance at the start of that year (optional). Check it against the mortgage offer.
 - `plan`: expected `rates` and `overpayments` by month, in pounds, to start from (optional). It's only used until something is changed on the page.
 
-On the page you can set the rate from any month, an overpayment for any month or every month, and a rough plan for moving home: the sale pays off the mortgage, and the new one covers the new price, stamp duty (England, main home) and fees less what's left. Interest is the balance × the rate ÷ 12, and the payment is worked out again only when the rate changes. Changes save to `/volume1/app-data/finance/plans/mortgage-plan.json`, so every device sees them. That's the only thing the app saves. As the page has no login, anyone on the LAN can change the plan. To start again from the config, delete that file and press **Refresh**.
+On the page you can set the rate from any month, an overpayment for any month or every month, and a rough plan for moving home: the sale pays off the mortgage, and the new one covers the new price, stamp duty (England, main home) and fees less what's left. Interest is the balance × the rate ÷ 12, and the payment is worked out again only when the rate changes. Changes save to `/volume1/app-data/finance/plans/mortgage-plan.json`, so every device sees them. That's the only thing the app saves. Anyone who can sign in to the page can change the plan. To start again from the config, delete that file and press **Refresh**.
 
 An optional `income` block adds an **Income** tab: earned income before tax, by type, source and tax year. It needs the `returns` block too, as it reads investments the same way. Gifts, refunds, tax relief and growth that hasn't been sold aren't income. Names map to lists of payees, as `{ "Name to show": ["PAYEE"] }`:
 - `pay`: employers. Put the payslip's gross pay in the salary payment's note in Actual, like `#gross3000.00`, and the rest is counted as tax. Without it, the payment counts after tax. Once a job has one note, later payments without it are listed at the top of the tab.
@@ -210,7 +230,7 @@ The page is at `https://finance.home.bjbr.me`. Figures are cached for 10 minutes
 
 If Actual rejects the login, the page shows the error and doesn't try again for 5 minutes (**Refresh** included), because too many failed logins make Actual return `too-many-requests`. After correcting the password in `finance.env`, run `docker compose up -d --force-recreate` to apply it and retry straight away.
 
-The page has no login of its own, so Caddy asks for one: see [Setting Up Caddy](#setting-up-caddy). It's only reachable on the LAN.
+The page has no login of its own, so it uses [Tinyauth](#setting-up-tinyauth). It's only reachable on the LAN.
 
 To run the tests: `cd docker/finance && node --test` (Node 22+, no dependencies needed).
 
@@ -315,7 +335,7 @@ Pick a backup in Backrest, browse to the file or folder, and restore it to `/res
 
 For a dead disk or a new NAS. These steps haven't been tried in full yet. Put the files back before starting any services, so nothing starts up empty. From the password manager you need the repository URI, the restic password, the Backblaze key and the contents of the `.env` files.
 
-1. Recreate your user and the shared folders: `apps`, `app-data`, `photos` and `homeassistant`. Follow steps 1 to 5 of [INSTALL.md](INSTALL.md), then recreate `cloudflare.env` and `login.env` in `docker/caddy`, `docker/finance/finance.env` and `docker/homepage/homepage.env`.
+1. Recreate your user and the shared folders: `apps`, `app-data`, `photos` and `homeassistant`. Follow steps 1 to 5 of [INSTALL.md](INSTALL.md), then recreate `docker/caddy/cloudflare.env`, `docker/tinyauth/tinyauth.env`, `docker/finance/finance.env` and `docker/homepage/homepage.env`.
 2. Create a temporary `~/restic.env` on the NAS:
 
    ```
@@ -345,7 +365,7 @@ For a dead disk or a new NAS. These steps haven't been tried in full yet. Put th
 
 ## Setting Up Homepage
 
-[Homepage](https://gethomepage.dev) is a start page at `https://home.home.bjbr.me`, with a link, a status dot and live figures for each service. Its settings are in `docker/homepage/config/`, mounted read-only. It uses the login from [Setting Up Caddy](#setting-up-caddy).
+[Homepage](https://gethomepage.dev) is a start page at `https://home.home.bjbr.me`, with a link, a status dot and live figures for each service. Its settings are in `docker/homepage/config/`, mounted read-only. It uses the login from [Tinyauth](#setting-up-tinyauth).
 
 **1. Create the keys**
 
@@ -371,7 +391,7 @@ HOMEPAGE_VAR_BACKREST_PASSWORD='...'
 cd docker/homepage && docker compose up -d
 ```
 
-`update.sh` stops at Homepage if this file is missing, and at Caddy if `login.env` is.
+`update.sh` stops at Homepage if this file is missing, and at Tinyauth if `tinyauth.env` is.
 
 To add a service, add it to `config/services.yaml`. The [widget list](https://gethomepage.dev/widgets/) shows what each one can display, and Home Assistant can show [up to four sensors](https://gethomepage.dev/widgets/services/homeassistant/) of your choice instead. Put keys in `homepage.env` and never in the config, as this repo is public. After a change, run `docker restart homepage`.
 
@@ -461,6 +481,7 @@ Both use the `alpine/git` image to pull (so git doesn't need to be installed on 
 | Device/Service | IP | Port | Domain |
 |-----------------|--------------|------|--------|
 | UGREEN NAS | 192.168.0.5 | — | — |
+| Tinyauth | 192.168.0.5 | 3000 | `auth.home.bjbr.me` |
 | Backrest | 192.168.0.5 | 9898 | `backrest.home.bjbr.me` |
 | ActualBudget | 192.168.0.5 | 5006 | `budget.home.bjbr.me` |
 | Finance | 192.168.0.5 | 3000 | `finance.home.bjbr.me` |

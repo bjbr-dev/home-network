@@ -48,11 +48,12 @@ This repo is public, so no authentication is needed.
 
 ## 6. Deploy services
 
-Before starting Caddy, create `docker/caddy/cloudflare.env` with a Cloudflare API token scoped to the `bjbr.me` zone and `docker/caddy/login.env` with the shared page login — see [Setting Up Caddy](README.md#setting-up-caddy) in the README. Then deploy Caddy first, since it owns the shared Docker network the other services join (`--build` is required the first time, to build Caddy's custom image with the Cloudflare DNS plugin):
+Before starting Caddy, create `docker/caddy/cloudflare.env` with a Cloudflare API token scoped to the `bjbr.me` zone (see [Setting Up Caddy](README.md#setting-up-caddy) in the README), and `docker/tinyauth/tinyauth.env` with the shared page login (see [Setting Up Tinyauth](README.md#setting-up-tinyauth)). Then deploy Caddy first, since it owns the shared Docker network the other services join (`--build` is required the first time, to build Caddy's custom image with the Cloudflare DNS plugin):
 
 ```sh
 cd /volume1/apps/home-network
 cd docker/caddy && docker compose up -d --build
+cd ../tinyauth && docker compose up -d
 cd ../actualbudget && docker compose up -d
 ```
 

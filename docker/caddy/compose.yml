@@ -8,7 +8,6 @@ services:
       - "443:443"
     env_file:
       - cloudflare.env
-      - login.env
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile
       - caddy_data:/data

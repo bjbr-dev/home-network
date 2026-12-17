@@ -1,0 +1,27 @@
+services:
+  tinyauth:
+    # v5 rather than latest, so fixes arrive but a major version can't break the login
+    image: ghcr.io/tinyauthapp/tinyauth:v5
+    container_name: tinyauth
+    restart: unless-stopped
+    env_file:
+      - tinyauth.env
+    environment:
+      # The cookie covers everything under home.bjbr.me, so one sign-in does every page
+      TINYAUTH_APPURL: https://auth.home.bjbr.me
+      TINYAUTH_AUTH_SECURECOOKIE: "true"
+      # 30 days, in seconds
+      TINYAUTH_AUTH_SESSIONEXPIRY: "2592000"
+      TINYAUTH_DATABASE_PATH: /data/tinyauth.db
+      TINYAUTH_ANALYTICS_ENABLED: "false"
+      TZ: Europe/London
+    volumes:
+      # Only who is signed in. If it's lost, everyone signs in again
+      - /volume1/apps/local/tinyauth:/data
+    networks:
+      - caddy
+
+networks:
+  caddy:
+    external: true
+    name: caddy
