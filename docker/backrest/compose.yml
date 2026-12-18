@@ -15,6 +15,7 @@ services:
       # Holds the Backblaze key and the encryption password
       - /volume1/app-data/backrest/config:/config
       - /volume1/app-data/backrest/actual-copies:/actual-copies
+      - /volume1/app-data/backrest/wealthfolio-copies:/wealthfolio-copies
       # Restored files land here, never over the originals
       - /volume1/app-data/backrest/restore:/restore
       # History and caches, rebuilt if lost

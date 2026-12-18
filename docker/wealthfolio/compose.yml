@@ -1,0 +1,23 @@
+services:
+  wealthfolio:
+    image: wealthfolio/wealthfolio:latest
+    container_name: wealthfolio
+    restart: unless-stopped
+    # Holds the key and the password hash. See the README
+    env_file:
+      - wealthfolio.env
+    environment:
+      WF_LISTEN_ADDR: 0.0.0.0:8088
+      # Must match the address in the Caddyfile, or the page can't load
+      WF_CORS_ALLOW_ORIGINS: https://investments.home.bjbr.me
+      TZ: Europe/London
+    volumes:
+      # The container runs as user 1000, which must own this folder
+      - /volume1/app-data/wealthfolio:/data
+    networks:
+      - caddy
+
+networks:
+  caddy:
+    external: true
+    name: caddy

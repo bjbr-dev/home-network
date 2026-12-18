@@ -34,3 +34,6 @@ fi
 rm -rf "$dest/latest"
 mv "$dest/new" "$dest/latest"
 echo "Copied $count Actual databases"
+
+# Here rather than as another hook in Backrest, so there's nothing to set there
+copy-wealthfolio

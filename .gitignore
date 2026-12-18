@@ -5,6 +5,7 @@ docker/finance/.cache/
 docker/finance/categories.json
 docker/homepage/homepage.env
 docker/tinyauth/tinyauth.env
+docker/wealthfolio/wealthfolio.env
 
 # Private notes for agents, and phrases the commit check blocks
 CLAUDE.local.md

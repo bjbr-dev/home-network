@@ -53,3 +53,8 @@
         href: https://finance.home.bjbr.me
         description: Net worth, income and returns
         siteMonitor: http://finance:3000/healthz
+    - Wealthfolio:
+        icon: mdi-finance
+        href: https://investments.home.bjbr.me
+        description: Funds, shares and daily prices
+        siteMonitor: http://wealthfolio:8088/api/v1/healthz

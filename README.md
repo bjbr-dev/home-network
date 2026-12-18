@@ -12,6 +12,7 @@ UGREEN DXP4800 Pro (NAS) — UGOS Pro, storage + Docker
 ├── Finance       — dashboard over ActualBudget
 ├── Immich        — photo/video backup
 ├── Backrest      — nightly encrypted backup to Backblaze B2
+├── Wealthfolio   — investment holdings and prices (on trial)
 ├── Homepage      — start page with links and live figures
 └── ...
 
@@ -76,7 +77,7 @@ Caddy requests the wildcard cert on first start (the `*.home.bjbr.me` block in t
 
 [Tinyauth](https://tinyauth.app) is the login page, at `https://auth.home.bjbr.me`, for pages with no login of their own: Homepage and Finance. Caddy checks with it before showing anything behind `import login` in the Caddyfile. One sign-in covers them all and lasts 30 days per browser.
 
-Immich, Actual and Backrest keep their own logins: a second one can break their apps and anything else that connects to them. Homepage has a login built in too, but it would cover only Homepage and doesn't limit password guesses, so it's left off.
+Immich, Actual, Backrest and Wealthfolio keep their own logins: a second one can break their apps and anything else that connects to them. Homepage has a login built in too, but it would cover only Homepage and doesn't limit password guesses, so it's left off.
 
 **1. Create the user**
 
@@ -255,9 +256,48 @@ CACHE_MINUTES=60
 
 Then `npm run dev` and open http://localhost:3000. Changes under `public/` show on refresh; changes under `src/` restart the server. The long cache avoids logging in to Actual on every restart — use the page's Refresh button to pull new data.
 
+## Setting Up Wealthfolio
+
+[Wealthfolio](https://wealthfolio.app) tracks the funds and shares inside each investment account, at `https://investments.home.bjbr.me`. It's on trial alongside Finance, which still gets its figures from Actual. The free version is enough: the paid Connect plan mainly adds broker and device syncing.
+
+**1. Create the data folder**
+
+The container runs as user 1000, so that user must own it:
+
+```sh
+sudo mkdir -p /volume1/app-data/wealthfolio
+sudo chown 1000:1000 /volume1/app-data/wealthfolio
+```
+
+**2. Create the key and password**
+
+This asks for a new password, which doesn't show as you type, then prints two lines:
+
+```sh
+docker run --rm -it alpine sh -c 'apk add -q argon2 openssl; printf "Password: "; read -rs p; echo; printf "WF_SECRET_KEY=\047%s\047\n" "$(openssl rand -base64 32)"; printf "WF_AUTH_PASSWORD_HASH=\047%s\047\n" "$(printf %s "$p" | argon2 "$(openssl rand -hex 16)" -id -m 16 -e)"'
+```
+
+Put both lines, with their quotes, in `docker/wealthfolio/wealthfolio.env` (gitignored). Save the password and a copy of the file in the password manager. Keep the same key for good: saved price provider keys can't be read without it.
+
+**3. Deploy**
+
+```sh
+cd docker/wealthfolio && docker compose up -d
+cd ../backrest && docker compose up -d --build
+docker restart caddy homepage
+```
+
+Backrest needs the rebuild to copy Wealthfolio's databases before each backup.
+
+**Prices**
+
+- Shares, ETFs and crypto come from Yahoo Finance.
+- UK funds need a [custom provider](https://wealthfolio.app/docs/guide/custom-providers/): the guide has an FT.com recipe that looks them up by ISIN. It only gets the latest price.
+- Prices update when the app is opened, not overnight. Days it isn't opened will be missing for anything that only gets the latest price.
+
 ## Setting Up Backrest
 
-[Backrest](https://github.com/garethgeorge/backrest) is a web page for [restic](https://restic.net). Every night it encrypts the folders marked as backed up in [Where files go](#where-files-go) and sends them to Backblaze B2. It can only read those folders. `docker/backrest/Dockerfile` adds SQLite to the stock image, for copying Actual's databases safely.
+[Backrest](https://github.com/garethgeorge/backrest) is a web page for [restic](https://restic.net). Every night it encrypts the folders marked as backed up in [Where files go](#where-files-go) and sends them to Backblaze B2. It can only read those folders. `docker/backrest/Dockerfile` adds SQLite to the stock image, for copying Actual's and Wealthfolio's databases safely.
 
 **1. Deploy it and set a login**
 
@@ -300,7 +340,7 @@ Without that password the backup can't be opened by anyone. restic [recommends](
 
 The excludes skip Immich's thumbnails and converted videos, which it can make again. `*-*` matches the per-user folders, whose names are long IDs, but keeps the `.immich` marker files that Immich looks for when it starts.
 
-3am is after Immich and Home Assistant save their own copies at 2am. The hook copies Actual's databases to `app-data/backrest/actual-copies/latest`, and stops the backup if that fails.
+3am is after Immich and Home Assistant save their own copies at 2am. The hook copies Actual's databases to `app-data/backrest/actual-copies/latest` and Wealthfolio's to `wealthfolio-copies/latest` beside it, and stops the backup if either fails.
 
 Press **Backup Now** for the first one, which can take days on a slow upload.
 
@@ -328,6 +368,7 @@ A failed backup sends an email straight away, and one that never ran sends it by
 Pick a backup in Backrest, browse to the file or folder, and restore it to `/restore`, which is `/volume1/app-data/backrest/restore` on the NAS. Delete it from there afterwards. Try this with a few files after the first backup, and every few months.
 
 - **Actual**: stop it, then put the files from `actual-copies/latest` over the ones in `app-data/actualbudget/data`.
+- **Wealthfolio**: stop it and delete any `app.db-wal` and `app.db-shm` files in `app-data/wealthfolio/profiles`. Then put the files from `wealthfolio-copies/latest` over the ones in `app-data/wealthfolio`, owned by user 1000.
 - **Immich**: put `photos` back, then restore the newest file in `photos/backups` by following [Immich's guide](https://docs.immich.app/administration/backup-and-restore). Afterwards, run the thumbnail and video conversion jobs for everything in **Administration → Job Queues**.
 - **A few files without the NAS**: install restic on any computer. The URI, the Backblaze key and the password are all it needs.
 
@@ -335,7 +376,7 @@ Pick a backup in Backrest, browse to the file or folder, and restore it to `/res
 
 For a dead disk or a new NAS. These steps haven't been tried in full yet. Put the files back before starting any services, so nothing starts up empty. From the password manager you need the repository URI, the restic password, the Backblaze key and the contents of the `.env` files.
 
-1. Recreate your user and the shared folders: `apps`, `app-data`, `photos` and `homeassistant`. Follow steps 1 to 5 of [INSTALL.md](INSTALL.md), then recreate `docker/caddy/cloudflare.env`, `docker/tinyauth/tinyauth.env`, `docker/finance/finance.env` and `docker/homepage/homepage.env`.
+1. Recreate your user and the shared folders: `apps`, `app-data`, `photos` and `homeassistant`. Follow steps 1 to 5 of [INSTALL.md](INSTALL.md), then recreate `docker/caddy/cloudflare.env`, `docker/tinyauth/tinyauth.env`, `docker/finance/finance.env`, `docker/homepage/homepage.env` and `docker/wealthfolio/wealthfolio.env`.
 2. Create a temporary `~/restic.env` on the NAS:
 
    ```
@@ -359,7 +400,7 @@ For a dead disk or a new NAS. These steps haven't been tried in full yet. Put th
    sudo cp -r /volume1/app-data/backrest/actual-copies/latest/. /volume1/app-data/actualbudget/data/
    ```
 
-5. Start Caddy, then Actual and finance, and check the budget looks right.
+5. Start Caddy, then Actual and finance, and check the budget looks right. Restore Wealthfolio's clean copies as above, then start it.
 6. Start Immich and restore its database as above.
 7. Start Backrest last. Its settings come back with `app-data`, so check the plan is there and the next nightly backup works. Delete `~/restic.env`.
 
@@ -391,7 +432,7 @@ HOMEPAGE_VAR_BACKREST_PASSWORD='...'
 cd docker/homepage && docker compose up -d
 ```
 
-`update.sh` stops at Homepage if this file is missing, and at Tinyauth if `tinyauth.env` is.
+`update.sh` stops at Homepage if this file is missing, at Tinyauth if `tinyauth.env` is, and at Wealthfolio if `wealthfolio.env` is.
 
 To add a service, add it to `config/services.yaml`. The [widget list](https://gethomepage.dev/widgets/) shows what each one can display, and Home Assistant can show [up to four sensors](https://gethomepage.dev/widgets/services/homeassistant/) of your choice instead. Put keys in `homepage.env` and never in the config, as this repo is public. After a change, run `docker restart homepage`.
 
