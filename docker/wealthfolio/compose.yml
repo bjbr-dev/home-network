@@ -10,6 +10,8 @@ services:
       WF_LISTEN_ADDR: 0.0.0.0:8088
       # Must match the address in the Caddyfile, or the page can't load
       WF_CORS_ALLOW_ORIGINS: https://investments.home.bjbr.me
+      # Lets Claude connect at /mcp, with a token made in Wealthfolio's settings
+      WF_MCP_ENABLED: "true"
       TZ: Europe/London
     volumes:
       # The container runs as user 1000, which must own this folder

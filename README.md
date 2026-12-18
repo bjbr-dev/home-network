@@ -295,6 +295,10 @@ Backrest needs the rebuild to copy Wealthfolio's databases before each backup.
 - UK funds need a [custom provider](https://wealthfolio.app/docs/guide/custom-providers/): the guide has an FT.com recipe that looks them up by ISIN. It only gets the latest price.
 - Prices update when the app is opened, not overnight. Days it isn't opened will be missing for anything that only gets the latest price.
 
+**Connecting Claude**
+
+Claude can read Wealthfolio through its [MCP server](https://wealthfolio.app/docs/guide/mcp-server/), at `https://investments.home.bjbr.me/mcp`. In **Settings → AI agent access**, create a token and run the setup it shows for Claude Code. Keep the token read-only unless Claude is helping to enter data, and revoke it there if it's ever exposed.
+
 ## Setting Up Backrest
 
 [Backrest](https://github.com/garethgeorge/backrest) is a web page for [restic](https://restic.net). Every night it encrypts the folders marked as backed up in [Where files go](#where-files-go) and sends them to Backblaze B2. It can only read those folders. `docker/backrest/Dockerfile` adds SQLite to the stock image, for copying Actual's and Wealthfolio's databases safely.
